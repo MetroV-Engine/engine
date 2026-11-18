@@ -11,11 +11,12 @@ Each function is documented in [Logger.hpp](Logger.hpp), as docstrings.
 2. [Levels](#levels)
 3. [Sections](#sections)
 4. [Output and the buffer](#output-and-the-buffer)
-5. [Release builds](#release-builds)
-6. [Errors](#errors)
-7. [How it works](#how-it-works)
-8. [Testing the logger](#testing-the-logger)
-9. [Known limits](#known-limits)
+5. [Log files](#log-files)
+6. [Release builds](#release-builds)
+7. [Errors](#errors)
+8. [How it works](#how-it-works)
+9. [Testing the logger](#testing-the-logger)
+10. [Known limits](#known-limits)
 
 ## Quick start
 
@@ -92,6 +93,45 @@ Log::Logger::clear();                           // empties the buffer, resets lo
 - Each `Entry` holds the level, the section name, the message and a
   `timestamp`: the time since the logger was first used.
 
+## Log files
+
+The console is lost when the program closes. To keep a history, a program
+also sends every line to a file. Call this once, at the start of `main`:
+
+```cpp
+Log::Logger::openRunFile("logs");  // logs/2026-11-18_14-32-05.log
+```
+
+- **One file per run**, named after the start time in UTC
+  (`YYYY-MM-DD_HH-MM-SS.log`), so the names sort by date. The directory is
+  created if needed, relative to the current directory unless the path is
+  absolute.
+- **Old runs are deleted:** only the 10 newest run files are kept, the new one
+  included. Pass a second argument to keep another number:
+  `openRunFile("logs", 30)`. Only files named like a run file are ever
+  deleted; anything else in the directory is left alone.
+- **Line format:** the console line with the time in front, in seconds since
+  the logger was first used: `[12.345][Info][ECS] player spawned`.
+- **Same rules as the console:** filtered messages are not written, and each
+  line is flushed at once, so the file holds every line up to a crash.
+
+To choose the file yourself, use `openFile(path)`: it appends to the file if it
+already exists. `closeFile()` stops writing to the file; the console goes on.
+Opening a file closes the one opened before.
+
+```cpp
+if (!Log::Logger::openFile("my_test.log")) {
+    // could not be opened: the console still works
+}
+Log::Logger::closeFile();
+```
+
+`openFile` returns `false` and `openRunFile` returns an empty path when the
+file cannot be opened. Logging goes on to the console either way.
+
+Like the rest of the logger, files exist in Debug builds only: in Release,
+`openFile` and `openRunFile` do nothing, and no directory or file is created.
+
 ## Release builds
 
 Logging exists in Debug builds only. CMake defines `ENGINE_LOG_ENABLED` for
@@ -131,7 +171,8 @@ builds have no buffer.
 Logging never throws. If a message cannot be stored (for example, out of
 memory), it is dropped and the buffer is left exactly as it was. If a line
 cannot be printed (for example, the output stream fails), the line is dropped
-and the message stays in the buffer.
+and the message stays in the buffer. The same holds for the log file: a line
+that cannot be written to it is dropped there, and still printed and stored.
 
 `setCapacity` is a setup call, not a logging call. It throws if the size is
 impossible, and the buffer is then left as it was.
@@ -202,7 +243,7 @@ Any thread can log at any time. Two locks keep this safe:
 | Lock | Protects | Why |
 | --- | --- | --- |
 | buffer lock | the slots, `head`, `count`, `dropped` | Two threads never write the same slot, and a snapshot never sees a half-written entry. |
-| output lock | stdout and stderr | Each line is printed in one piece, so lines from two threads never mix. |
+| output lock | stdout, stderr and the log file | Each line is printed in one piece, so lines from two threads never mix, and the file is never closed in the middle of a line. |
 
 They are separate on purpose: a slow terminal holds only the output lock, so
 reading the buffer (`snapshot()`) never waits for printing.
@@ -281,7 +322,7 @@ behaves differently with logging on and off. They live in
 
 | Folder | Target | Logging | What it checks |
 | --- | --- | --- | --- |
-| `Enabled/` | `tests_logger` | always on | Storing, filtering, the ring buffer, capacity, output, threads, error handling, `ENGINE_LOG` |
+| `Enabled/` | `tests_logger` | always on | Storing, filtering, the ring buffer, capacity, output, log files, threads, error handling, `ENGINE_LOG` |
 | `Disabled/` | `tests_logger_disabled` | always off | `ENGINE_LOG` evaluates nothing; nothing is stored or printed |
 | `Switch/` | `tests_logger_switch` | as the build type sets it | Linking `engine_logger` turns logging on in Debug and off otherwise |
 | `Shutdown/` | `tests_logger_shutdown` | always on | Logging from a global destructor after `main`, checked by Valgrind |
@@ -365,9 +406,9 @@ can be too old (Fedora's 7.2 rejects the script's `--merge-lines` option).
    holds the `"name"_test` cases. CMake picks up every `.cpp` in that folder.
 2. Start every case with `ScopedLoggerTest scope;`, from
    [LoggerTestSupport.hpp](../../../tests/Engine/Logger/Enabled/LoggerTestSupport.hpp).
-   It resets the logger (minimum level `Debug`, capacity 1024, empty buffer)
-   and captures stdout and stderr until the case ends. Read what was printed
-   with `scope.stdoutText()` and `scope.stderrText()`.
+   It resets the logger (minimum level `Debug`, capacity 1024, empty buffer,
+   no log file) and captures stdout and stderr until the case ends. Read what
+   was printed with `scope.stdoutText()` and `scope.stderrText()`.
 3. Declare the function in `tests/Engine/Logger/Enabled/main.cpp` and call it
    from `main`.
 4. Write the test before the code, run it and see it fail, then write the code.
@@ -379,5 +420,6 @@ can be too old (Fedora's 7.2 rejects the script's `--merge-lines` option).
 - Timestamps count from the first use of the logger, not from program start.
 - Lines from different threads are always whole, but they can print in a
   slightly different order than they were stored.
-- Output goes to stdout and stderr only. There are no log files yet.
+- There is one log file at a time. Run files are named to the second, so two
+  runs started in the same second share a file (the second one appends).
 - `ENGINE_LOG` does not format values itself: build the text, then log it.

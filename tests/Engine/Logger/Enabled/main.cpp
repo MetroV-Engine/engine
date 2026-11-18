@@ -7,6 +7,7 @@ void run_logger_concurrency_tests();
 void run_logger_write_failure_tests();
 void run_logger_out_of_memory_tests();
 void run_logger_macro_tests();
+void run_logger_file_tests();
 
 int main()
 {
@@ -19,4 +20,5 @@ int main()
     run_logger_write_failure_tests();
     run_logger_out_of_memory_tests();
     run_logger_macro_tests();
+    run_logger_file_tests();
 }

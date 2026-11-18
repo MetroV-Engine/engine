@@ -1,5 +1,6 @@
 #include <boost/ut.hpp>
 
+#include <filesystem>
 #include <string>
 
 #include "../Enabled/LoggerTestSupport.hpp"
@@ -47,5 +48,17 @@ void run_logger_disabled_tests() {
     "isEnabled is always false"_test = [] {
         ScopedLoggerTest scope;
         expect(!Log::Logger::isEnabled(Log::Level::Error));
+    };
+
+    "openFile and openRunFile create nothing"_test = [] {
+        ScopedLoggerTest scope;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path() / "metrov_logger_disabled_test";
+        std::filesystem::remove_all(dir);
+
+        expect(!Log::Logger::openFile(dir / "run.log"));
+        expect(Log::Logger::openRunFile(dir).empty());
+        Log::Logger::send(Log::Section{"ECS"}, Log::Level::Error, "should not appear");
+        Log::Logger::closeFile();
+        expect(!std::filesystem::exists(dir));
     };
 }

@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,6 +48,26 @@ namespace Log {
         static std::size_t droppedCount();
         /** @brief Empties the buffer and resets the dropped count. */
         static void clear();
+
+        /**
+         * @brief Also writes every kept message to this file, as `[seconds][Level][Section] message`.
+         *
+         * The file is appended to, and each line is flushed at once. Replaces the
+         * file opened before, if any. Never throws.
+         * @return false when the file cannot be opened; the console keeps working.
+         */
+        static bool openFile(const std::filesystem::path& path);
+        /**
+         * @brief Opens `directory/YYYY-MM-DD_HH-MM-SS.log` (UTC start time) with openFile.
+         *
+         * Creates the directory if needed, then deletes the oldest files named
+         * like that so at most `keep` remain, the new one included (0 counts as
+         * 1). Other files in the directory are left alone. Never throws.
+         * @return the path of the file, or an empty path when it cannot be opened.
+         */
+        static std::filesystem::path openRunFile(const std::filesystem::path& directory, std::size_t keep = 10);
+        /** @brief Stops writing to the file, if one is open. */
+        static void closeFile();
     };
 }
 

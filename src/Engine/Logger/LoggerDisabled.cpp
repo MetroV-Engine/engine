@@ -13,4 +13,7 @@ namespace Log {
     std::vector<Entry> Logger::snapshot() { return {}; }
     std::size_t Logger::droppedCount() { return 0; }
     void Logger::clear() {}
+    bool Logger::openFile(const std::filesystem::path&) { return false; }
+    std::filesystem::path Logger::openRunFile(const std::filesystem::path&, std::size_t) { return {}; }
+    void Logger::closeFile() {}
 }

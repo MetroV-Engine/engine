@@ -1,8 +1,12 @@
 #include "Engine/Logger/Logger.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <mutex>
+#include <system_error>
 
 // The logger with logging on. Builds without ENGINE_LOG_ENABLED compile
 // LoggerDisabled.cpp instead; CMake picks one of the two.
@@ -32,9 +36,49 @@ namespace Log {
             return line;
         }
 
+        // "[12.345]": seconds since the logger was first used, prefixed to file lines.
+        std::string formatTime(std::chrono::steady_clock::duration timestamp) {
+            const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(timestamp).count();
+            char text[32];
+            std::snprintf(text, sizeof(text), "[%lld.%03lld]", static_cast<long long>(millis / 1000),
+                          static_cast<long long>(millis % 1000));
+            return text;
+        }
+
+        // "YYYY-MM-DD_HH-MM-SS.log" for the current UTC time. Sorting these names sorts them by date.
+        std::string runFileName() {
+            using namespace std::chrono;
+            const auto now = floor<seconds>(system_clock::now());
+            const auto day = floor<days>(now);
+            const year_month_day date{day};
+            const hh_mm_ss time{now - day};
+            char name[64];
+            std::snprintf(name, sizeof(name), "%04d-%02u-%02u_%02d-%02d-%02d.log", static_cast<int>(date.year()),
+                          static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),
+                          static_cast<int>(time.hours().count()), static_cast<int>(time.minutes().count()),
+                          static_cast<int>(time.seconds().count()));
+            return name;
+        }
+
+        // True for names made by runFileName, so openRunFile only ever deletes its own files.
+        bool isRunFileName(const std::string& name) {
+            constexpr std::string_view pattern = "0000-00-00_00-00-00.log";
+            if (name.size() != pattern.size()) {
+                return false;
+            }
+            for (std::size_t i = 0; i < pattern.size(); ++i) {
+                const bool matches = pattern[i] == '0' ? (name[i] >= '0' && name[i] <= '9') : name[i] == pattern[i];
+                if (!matches) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         struct State {
             std::mutex mutex;        // guards the buffer
-            std::mutex outputMutex;  // keeps each printed line whole
+            std::mutex outputMutex;  // keeps each printed line whole, guards file
+            std::ofstream file;      // open when a log file is set
             std::vector<Entry> ring = std::vector<Entry>(kDefaultCapacity);
             std::size_t head = 0;     // next slot to write
             std::size_t count = 0;    // stored entries, at most ring.size()
@@ -63,6 +107,7 @@ namespace Log {
             Entry entry{std::chrono::steady_clock::now() - s.start, level,
                         std::string(section.name), std::string(message)};
             const std::string line = formatLine(section, level, message);
+            const std::string time = formatTime(entry.timestamp);
             {
                 std::lock_guard lock(s.mutex);
                 s.ring[s.head] = std::move(entry);
@@ -77,7 +122,14 @@ namespace Log {
             std::ostream& out = level >= Level::Warning ? std::cerr : std::cout;
             std::lock_guard outputLock(s.outputMutex);
             // Flushed at once, so the last lines before a crash reach a pipe or file.
-            out << line << std::flush;
+            // Each output has its own try: a console that fails does not stop the file.
+            try {
+                out << line << std::flush;
+            } catch (...) {
+            }
+            if (s.file.is_open()) {
+                s.file << time << line << std::flush;
+            }
         } catch (...) {
         }
     }
@@ -125,5 +177,58 @@ namespace Log {
         s.head = 0;
         s.count = 0;
         s.dropped = 0;
+    }
+
+    bool Logger::openFile(const std::filesystem::path& path) {
+        try {
+            State& s = state();
+            std::lock_guard lock(s.outputMutex);
+            s.file.close();
+            s.file.clear();
+            s.file.open(path, std::ios::out | std::ios::app | std::ios::binary);
+            return s.file.is_open();
+        } catch (...) {
+            return false;
+        }
+    }
+
+    std::filesystem::path Logger::openRunFile(const std::filesystem::path& directory, std::size_t keep) {
+        namespace fs = std::filesystem;
+        try {
+            std::error_code error;
+            fs::create_directories(directory, error);
+            if (error) {
+                return {};
+            }
+            const std::string name = runFileName();
+            const fs::path path = directory / name;
+            if (!openFile(path)) {
+                return {};
+            }
+
+            // Oldest first, without the new file: it is always kept.
+            std::vector<std::string> older;
+            for (fs::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
+                const std::string other = it->path().filename().string();
+                std::error_code statError;  // an unreadable entry is skipped, not the whole listing
+                if (other != name && isRunFileName(other) && it->is_regular_file(statError)) {
+                    older.push_back(other);
+                }
+            }
+            std::sort(older.begin(), older.end());
+            const std::size_t olderToKeep = (keep == 0 ? 1 : keep) - 1;
+            for (std::size_t i = 0; i + olderToKeep < older.size(); ++i) {
+                fs::remove(directory / older[i], error);
+            }
+            return path;
+        } catch (...) {
+            return {};
+        }
+    }
+
+    void Logger::closeFile() {
+        State& s = state();
+        std::lock_guard lock(s.outputMutex);
+        s.file.close();
     }
 }

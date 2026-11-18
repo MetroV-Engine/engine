@@ -34,6 +34,7 @@ private:
         Log::Logger::setMinLevel(Log::Level::Debug);
         Log::Logger::setCapacity(1024);
         Log::Logger::clear();
+        Log::Logger::closeFile();
     }
 
     std::ostringstream _out;
