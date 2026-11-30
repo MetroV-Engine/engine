@@ -29,6 +29,7 @@ Every benchmark executable ends up at the root of `cmake-build-bench/`.
 | `bench_zipper_driver` | [BenchZipperDriver.cpp](BenchZipperDriver.cpp) | View/Zipper iteration driven by the smallest storage (#36) |
 | `bench_has_components` | [BenchHasComponents.cpp](BenchHasComponents.cpp) | `hasComponents`, spawn/kill and add/remove, which read or write entity signatures (#41) |
 | `bench_collision_recentering` | [BenchCollisionRecentering.cpp](BenchCollisionRecentering.cpp) | Precision and cost of `sweep(circle, rectangle)` computed in world space or around (0, 0), from 0 m to 100 km from the origin (#65) |
+| `bench_physics_state` | [BenchPhysicsState.cpp](BenchPhysicsState.cpp) | The whole physics (`Physics::install`) against the success criteria C1 to C8 of the hard point: cost of a step, capacity, tunneling, stacks, static friction, jump height, determinism, precision far from the origin |
 
 ### bench_zipper_driver
 
@@ -85,6 +86,32 @@ for pad in 0 32 64 96; do
     taskset -c 2 ./bench_pad_$pad 200 cost
 done
 ```
+
+### bench_physics_state
+
+```sh
+taskset -c 2 ./cmake-build-bench/bench_physics_state [all|C1|C2|...|C8]...
+```
+
+Runs the engine's own systems, registered by `Engine::Physics::install`, on
+ECS worlds, and ends with a PASS/FAIL line per criterion. With no argument it
+runs all of them (about 30 s). Only C1 and C2 are timings and depend on the
+machine; C3 to C8 give the same numbers on every run.
+
+| Criterion | Scenario | Threshold |
+| --- | --- | --- |
+| C1 | Reference room: 100 x 60 static tiles of 0.5 m, two walls, 500 boxes and circles dropped on it; 600 steps timed after 2 s of fall | median step <= 4 ms, worst <= 8 ms |
+| C2 | The same room with 250, 500, 1000, 2000, 4000 bodies | >= 2000 bodies within a 4 ms median |
+| C3 | 10 000 seeded shots of a 0.1 m circle at 0 to 60 m/s on a platform 0.25 m thick | 0 shots through |
+| C4 | 10 crates of 1 m stacked on the ground, every step from 1 s to 10 s | top within 10 mm of its start |
+| C5 | The showcase character pushing a 400 kg crate for 1.5 s | crate moves <= 1 mm |
+| C6 | Full jump (`jumpHeight` 2.5 m) at a constant 30, 60, 144, 240 Hz, and with a step varying from 1/240 to 1/30 s | 2.5 m to 2.5 m + g dt² / 8 |
+| C7 | 400 tiles, 200 bodies and a scripted character, run twice for 10 000 steps | identical state hash |
+| C8 | 1 000 crates resting on a ground at 0 m, then 100 m to 100 km from the origin | gap error <= 10 µm, same contacts |
+
+C7 runs twice in the same process: it proves the step has no hidden state,
+not that another machine or compiler gives the same result. Compare the hash
+it prints between machines for that.
 
 ## Adding a benchmark
 
