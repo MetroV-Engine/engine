@@ -513,25 +513,33 @@ void run_engine_tests() {
         expect(elapsed < 2.0);
     };
 
-    "run with a target frame rate gives frames a dt close to the period"_test = [] {
+    "run with a target frame rate gives frames a mean dt of at least the period"_test = [] {
+        // Only the mean is checked: run() keeps a fixed schedule, so a frame
+        // woken late by the OS (coarse timers on Windows, busy CI machines)
+        // is followed by a shorter one. The schedule never lets a frame start
+        // early, so the frames after the first span at least one period each.
         Engine engine;
         engine.init();
         engine.setTargetFrameRate(50.0);    // 20 ms
         Log log;
         auto scene = std::make_unique<RecordingScene>("A", log);
         RecordingScene* a = scene.get();
-        double smallestLaterDt = 1.0;
+        double laterDtSum = 0.0;
+        int laterFrames = 0;
         scene->onUpdate = [&](double dt) {
-            if (a->updates > 1)
-                smallestLaterDt = std::min(smallestLaterDt, dt);
-            if (a->updates >= 4)
+            if (a->updates > 1) {
+                laterDtSum += dt;
+                ++laterFrames;
+            }
+            if (a->updates >= 6)
                 engine.scenes().pop();
         };
         engine.scenes().push(std::move(scene));
 
         engine.run();
 
-        expect(smallestLaterDt >= 0.015);
+        expect(laterFrames == 5);
+        expect(laterDtSum / laterFrames >= 0.019);   // 20 ms, minus the slack of the first frame's start
     };
 
     "run caps a long frame's dt at maxFrameTime"_test = [] {
