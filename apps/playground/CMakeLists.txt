@@ -1,7 +1,7 @@
 # The playground game: renderer-wrapper's level and bull, built from ECS
 # components and systems, and drawn through gfx::IRenderer.
 #  - playground_game: the game itself (components, systems, rendering, level),
-#    with no editor, no ImGui and no SDL: tests/Playground links it headless;
+#    with no editor, no ImGui and no SDL;
 #  - playground: the executable opening the editor on the game's world (GUI only).
 file(GLOB_RECURSE PLAYGROUND_GAME_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Components/*.cpp
