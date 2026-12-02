@@ -31,7 +31,7 @@ add_subdirectory(src/ECS)
 if(ENGINE_BUILD_RENDERER)
   add_subdirectory(src/Renderer)
 endif()
-# add_subdirectory(src/Engine)    # engine_core:   enable with its first .cpp
+add_subdirectory(src/Engine) # engine_core: the main loop and the scenes
 if(ENGINE_BUILD_GUI)
   add_subdirectory(src/Editor)
 endif()

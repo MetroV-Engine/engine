@@ -8,7 +8,7 @@ endif()
 if(TARGET playground_game)
   add_subdirectory(Playground) # the game in apps/playground
 endif()
-# add_subdirectory(Engine)    # with src/Engine
+add_subdirectory(Engine)
 if(ENGINE_BUILD_GUI)
   add_subdirectory(Editor)
 endif()
