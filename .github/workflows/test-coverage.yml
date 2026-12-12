@@ -52,3 +52,29 @@ jobs:
         with:
           name: linux-coverage-report
           path: build/coverage/report/index.html
+
+  notify:
+    name: Notify Discord
+    needs: [test-coverage]
+    # Only for pushes to dev (merged PRs), whatever the result of test-coverage.
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A notification problem must never turn the workflow red.
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: project_scripts
+
+      - name: Post the result to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.test-coverage.result }}
+          WORKFLOW: ${{ github.workflow }}
+        run: python3 project_scripts/notify_discord.py
