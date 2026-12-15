@@ -7,8 +7,9 @@
 
 namespace Engine::Resource {
     /**
-     * @brief Resource read by CollisionResponseSystem. It sets a default one
-     *        in init() when none was set.
+     * @brief Resource read by CollisionResponseSystem and
+     *        ContinuousCollisionSystem. They set a default one in init() when
+     *        none was set.
      */
     struct CollisionSettings {
         /**
@@ -22,5 +23,18 @@ namespace Engine::Resource {
          * gravity or a longer step.
          */
         float restingSpeed = 0.5f;
+
+        /**
+         * @brief How far a body may move in one step, as a share of its
+         *        Collider::innerRadius(), before ContinuousCollisionSystem
+         *        sweeps its motion: 0.5, Box2D's safety factor.
+         *
+         * Slower, a body sinks at most half its inner radius into what it
+         * meets: its middle stays out, and the response pushes it back out on
+         * the side it came from. Faster, it could cross a thin platform in
+         * one step (tunneling), so its motion is swept. 0 sweeps every moving
+         * body; infinity none (continuous collision off).
+         */
+        float continuousFraction = 0.5f;
     };
 }

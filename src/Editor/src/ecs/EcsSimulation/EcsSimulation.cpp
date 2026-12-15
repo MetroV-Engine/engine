@@ -14,6 +14,8 @@
 #include "EcsSimulation.hpp"
 #include "core/Logger/Logger.hpp"
 
+#include "Engine/Resource/Physics/RenderInterpolation.hpp"
+
 #include <algorithm>
 #include <exception>
 #include <new>
@@ -100,11 +102,18 @@ void EcsSimulation::begin()
     if (!unsaved.empty())
         Logger::instance().warning("Game", "Not copyable, so not restored on Stop: "
                 + join(std::vector<std::string>(unsaved.begin(), unsaved.end())));
+    interpolate(1.0); // drawn where they are until the first step
 }
 
 void EcsSimulation::update(double dt)
 {
     _systems.update(_world, dt);
+}
+
+void EcsSimulation::interpolate(double alpha)
+{
+    _world.setResource<Engine::Resource::RenderInterpolation>(
+        Engine::Resource::RenderInterpolation{static_cast<float>(alpha)});
 }
 
 bool EcsSimulation::wasSaved(ECS::Entity entity) const
@@ -124,6 +133,7 @@ void EcsSimulation::end()
     for (SavedEntity &saved : _saved)
         restore(saved, failed);
     _saved.clear();
+    interpolate(1.0); // the edited level, drawn where it is
     if (!failed.empty())
         Logger::instance().warning("Game", "Not restored on Stop: " + join(failed));
 }

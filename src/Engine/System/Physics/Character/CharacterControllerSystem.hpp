@@ -19,6 +19,7 @@
 #include "Engine/Component/Physics/Collider.hpp"
 #include "Engine/Component/Physics/RigidBody.hpp"
 #include "Engine/Component/Physics/SurfaceContact.hpp"
+#include "Engine/Component/Physics/TileMap.hpp"
 #include "Engine/Resource/Physics/Contacts.hpp"
 #include "Engine/Resource/Physics/GravitySettings.hpp"
 
@@ -129,8 +130,9 @@ namespace Engine::System {
             /**
              * @brief The first ground (normal within the flattest cosine) the
              *        character's collider meets moving by delta, against every
-             *        other collider it can collide with (Component::canCollide);
-             *        none without a Transform and a Collider.
+             *        other collider it can collide with (Component::canCollide)
+             *        and the tiles of every TileMap under the move; none
+             *        without a Transform and a Collider.
              */
             static std::optional<Snap> groundBelow(
                 ECS::Registry& world, ECS::Entity character, const Math::Vector2f& delta, float flattest) {
@@ -156,6 +158,30 @@ namespace Engine::System {
                         ? world.getComponent<Component::RigidBody>(other).velocity
                         : Math::Vector2f{};
                     first = Snap{delta * hit->fraction, hit->normal, velocity};
+                }
+                // The tiles under the whole move: those it starts on, ends on, or passes.
+                const Collision::Rectangle start = collider.boundingBox(transform);
+                const Collision::Rectangle swept = start.merged(start.translated(delta));
+                for (auto [map, tiles] : world.view<Component::TileMap>()) {
+                    if (!Component::canCollide(collider, tiles.tileCollider())) {
+                        continue;
+                    }
+                    const Component::TileMap::CellRange cells = tiles.cellsUnder(swept);
+                    for (int y = cells.y0; y <= cells.y1; ++y) {
+                        for (int x = cells.x0; x <= cells.x1; ++x) {
+                            if (tiles.at(x, y) == Component::TileMap::Tile::Empty) {
+                                continue;
+                            }
+                            const std::optional<Collision::Hit> hit = Component::sweep(
+                                collider, transform, delta, tiles.tileCollider(x, y), tiles.tileTransform(x, y));
+                            if (!hit || hit->fraction >= firstFraction || hit->normal.dot(up) < flattest - Math::Epsilon<float>
+                                || !tiles.exposedTowards(x, y, hit->normal)) {
+                                continue;
+                            }
+                            firstFraction = hit->fraction;
+                            first = Snap{delta * hit->fraction, hit->normal, Math::Vector2f{}};
+                        }
+                    }
                 }
                 if (first) {
                     world.getComponent<Component::Transform>(character).position += first->move;

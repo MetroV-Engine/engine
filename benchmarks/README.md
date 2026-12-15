@@ -31,6 +31,24 @@ Every benchmark executable ends up at the root of `cmake-build-bench/`.
 | `bench_collision_recentering` | [BenchCollisionRecentering.cpp](BenchCollisionRecentering.cpp) | Precision and cost of `sweep(circle, rectangle)` computed in world space or around (0, 0), from 0 m to 100 km from the origin (#65) |
 | `bench_physics_state` | [BenchPhysicsState.cpp](BenchPhysicsState.cpp) | The whole physics (`Physics::install`) against the success criteria C1 to C8 of the hard point: cost of a step, capacity, tunneling, stacks, static friction, jump height, determinism, precision far from the origin |
 
+### bench_physics_state
+
+```sh
+benchmarks/record_physics_state.sh "<what changed>" [all|C1|...|C8]...
+```
+
+The way to run it: [record_physics_state.sh](record_physics_state.sh) builds
+the Release benchmark, runs it pinned to one core, and keeps the result. The
+whole output goes to `results/physics_state/<date>_<commit>_<label>.txt`, and
+one line of numbers (date, commit, label, CPU, then every criterion) to
+[results/physics_state.csv](results/physics_state.csv). A commit ending in
+`-dirty` was measured with uncommitted changes in `src/` or in the benchmark.
+[PROGRESS.md](PROGRESS.md) is the journal of the hard point's experiments,
+built from that history.
+
+Run alone, `./cmake-build-bench/bench_physics_state [all|C1|...|C8]...` prints
+the same report without recording it.
+
 ### bench_zipper_driver
 
 ```sh
@@ -100,18 +118,28 @@ machine; C3 to C8 give the same numbers on every run.
 
 | Criterion | Scenario | Threshold |
 | --- | --- | --- |
-| C1 | Reference room: 100 x 60 static tiles of 0.5 m, two walls, 500 boxes and circles dropped on it; 600 steps timed after 2 s of fall | median step <= 4 ms, worst <= 8 ms |
-| C2 | The same room with 250, 500, 1000, 2000, 4000 bodies | >= 2000 bodies within a 4 ms median |
-| C3 | 10 000 seeded shots of a 0.1 m circle at 0 to 60 m/s on a platform 0.25 m thick | 0 shots through |
+| C1 | Reference room: a `TileMap` of 100 columns of 0.5 m, 59 full rows under a relief (6 008 tiles, 60 of them 45° and 26.6° slopes: crests, feet, valleys), two walls, 500 boxes and circles dropped on it; 600 steps timed after 2 s of fall | median step <= 4 ms, worst <= 8 ms |
+| C2 | The same room with 100, 250, 500, 1000, 2000, 4000 bodies | >= 2000 bodies within a 4 ms median |
+| C3 | 20 000 seeded shots at 0 to 60 m/s at obstacles 0.25 m thick: the 10 000 balls of 0.1 m of E0 on a platform, then 2 000 each of balls, crates and hexagons (turned, spinning) on the same platform, on one row of tiles, on a wall from the side, on a plank turned up to 45°, and on a platform moving at up to 10 m/s; each also run without continuous collision, for comparison | 0 shots through |
 | C4 | 10 crates of 1 m stacked on the ground, every step from 1 s to 10 s | top within 10 mm of its start |
 | C5 | The showcase character pushing a 400 kg crate for 1.5 s | crate moves <= 1 mm |
-| C6 | Full jump (`jumpHeight` 2.5 m) at a constant 30, 60, 144, 240 Hz, and with a step varying from 1/240 to 1/30 s | 2.5 m to 2.5 m + g dt² / 8 |
-| C7 | 400 tiles, 200 bodies and a scripted character, run twice for 10 000 steps | identical state hash |
+| C6 | Full jump (`jumpHeight` 2.5 m) displayed at a constant 30, 60, 144, 240 Hz, and with frames varying from 1/240 to 1/30 s, through the engine's game loop (`Physics::FixedStep`); also prints the highest drawn frame, and the loop before E2 (one step of the frame's duration) | 2.5 m to 2.5 m + g Step² / 8, the same at every rate |
+| C7 | The relief over 40 columns (335 tiles), 200 bodies and a scripted character, run twice for 10 000 steps, then a third time displayed at frames varying from 1/240 to 1/30 s through `FixedStep` | identical state hash, all three |
 | C8 | 1 000 crates resting on a ground at 0 m, then 100 m to 100 km from the origin | gap error <= 10 µm, same contacts |
 
-C7 runs twice in the same process: it proves the step has no hidden state,
-not that another machine or compiler gives the same result. Compare the hash
-it prints between machines for that.
+C1 and C2 also count the bodies lost by the end (under the ground or past a
+wall): each one makes the step cheaper, so a time with bodies lost is
+optimistic. C1 prints, for comparison, the same room with one entity per tile
+(the level before experiment E1) and the flat 100 x 60 block of E0 and E1.
+
+C6 and C7 measure the game loop, not only the step. C6 runs the jump through
+a `Physics::FixedStep` at each frame rate; C7's third run draws every frame with
+`Physics::interpolated`, so the same hash proves that the frame rate and the
+drawing leave the physics untouched.
+
+C7 runs in one process: it proves the step has no hidden state, not that
+another machine or compiler gives the same result. Compare the hash it prints
+between machines for that.
 
 ## Adding a benchmark
 

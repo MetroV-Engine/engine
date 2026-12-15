@@ -12,11 +12,14 @@ file(GLOB_RECURSE EDITOR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/s
 
 add_library(engine_editor STATIC ${EDITOR_SOURCES})
 
-# Public: the editor's headers include the ECS, SDL3 and Dear ImGui.
-# Will link engine_core instead of engine_ecs once src/Engine is enabled.
+# Public: the editor's headers include the ECS, SDL3 and Dear ImGui, and
+# headers of the engine with no component (engine_common: the game loop's
+# Engine::Physics::FixedStep, Engine::Resource::RenderInterpolation). Will
+# link engine_core instead once src/Engine is enabled.
 target_include_directories(engine_editor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(engine_editor PUBLIC
     engine_ecs
+    engine_common
     SDL3::SDL3
     imgui::imgui
 )

@@ -2,9 +2,11 @@
 // through it. The demo only draws, reads the keyboard and the mouse, and
 // builds the level: everything that moves is moved by the engine's own
 // systems, registered by Engine::Physics::install() and stepped at
-// Engine::Physics::Step (1/60 s).
+// Engine::Physics::Step (1/60 s) by an Engine::Physics::FixedStep, whatever
+// the display's rate; bodies are drawn between their last two steps
+// (Engine::Physics::interpolated).
 //
-// Zones (keys 1 to 8 teleport the character there):
+// Zones (keys 1 to 9 teleport the character there):
 //   1 Crates      boxes, polygons, a plank that tips over, a crate too heavy to push
 //   2 Bounce      three balls of restitution 0.9, 0.6 and 0.2: measured e = sqrt(h2 / h1)
 //   3 Slopes      a hill, a crate held by static friction, an icy crate that slides
@@ -18,6 +20,9 @@
 //   7 Drag        a drop tower (no drag, linear, quadratic in a breeze) and a fan
 //                 (a radial field) holding two balls up in a tube
 //   8 Gravity     a planet (GravityAttractor) with two moons in orbit
+//   9 Tiles, CCD  a TileMap ground with a 45° ramp and a 26.6° slope; two cannons
+//                 fire fast balls at a 0.25 m wall and at a shelf of tiles: with
+//                 continuous collision none goes through, without it they do
 //
 // Controls:
 //   Q or A / D, arrows   run      Space, Z or W, Up   jump (hold for higher)
@@ -29,7 +34,7 @@
 //   T               drop again the balls of zone 2 and the tower of zone 7
 //   P pause, N one step, R reset, F1 debug drawing, wheel zoom
 //
-// Usage: demo_showcase [--zone 1-8] [--seconds s] [--move -1..1] [--screenshot file.bmp]
+// Usage: demo_showcase [--zone 1-9] [--seconds s] [--move -1..1] [--screenshot file.bmp]
 //                      [--selftest]
 //   --screenshot runs s seconds (holding --move), saves the image and quits.
 //   --selftest runs scripted checks on the level without a window and prints
@@ -48,6 +53,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -67,7 +73,9 @@
 #include "Engine/Component/Physics/RadialField.hpp"
 #include "Engine/Component/Physics/RigidBody.hpp"
 #include "Engine/Component/Physics/Spring.hpp"
+#include "Engine/Component/Physics/TileMap.hpp"
 #include "Engine/Component/Transform.hpp"
+#include "Engine/System/Physics/FixedStep.hpp"
 #include "Engine/System/Physics/Physics.hpp"
 
 using namespace Engine;
@@ -124,11 +132,43 @@ namespace {
     /** A one-step explosion: its RadialField acts for one step, then the demo removes it. */
     struct Blast {};
 
+    /**
+     * Level script of zone 9: fires a ball from muzzle along direction every
+     * period, at the level's shot speed, and counts the shots that end up
+     * past the obstacle (in farSide).
+     *
+     * Each shot starts a different share of a step's motion behind the
+     * muzzle (golden ratio sequence): without continuous collision, where a
+     * step ends against the obstacle decides whether a shot crosses it, and
+     * the shots try every place, as random ones would.
+     */
+    struct Cannon {
+        V muzzle;
+        V direction;
+        Shapes::Rectangle farSide;  // a shot whose center gets in here went through
+        float thickness = 0.f;      // of the obstacle, along direction
+        float drop = 0.f;           // height the shot falls from the muzzle to the obstacle (speeds it up)
+        float period = 0.4f;
+        float timer = 0.f;
+        int fired = 0;
+        int through = 0;
+    };
+
+    /** A ball fired by a Cannon: removed after ShotLife seconds. */
+    struct Shot {
+        ECS::Entity cannon;
+        float age = 0.f;
+        bool through = false;
+    };
+    constexpr float ShotRadius = 0.1f;
+    constexpr float ShotLife = 2.5f;
+
     // ------------------------------------------------------------------ colors
 
     namespace Color {
         const ImU32 Sky = IM_COL32(24, 27, 34, 255);
         const ImU32 Rock = IM_COL32(78, 74, 68, 255);
+        const ImU32 Tile = IM_COL32(96, 88, 76, 255);
         const ImU32 Ice = IM_COL32(150, 205, 240, 255);
         const ImU32 Rubber = IM_COL32(200, 80, 90, 255);
         const ImU32 Crate = IM_COL32(205, 150, 80, 255);
@@ -158,7 +198,7 @@ namespace {
         const char* what;
     };
 
-    constexpr std::array<Zone, 8> Zones{{
+    constexpr std::array<Zone, 9> Zones{{
         {"1 Crates", {3.f, 1.f}, "Push crates and polygons; tip the plank over; the 400 kg crate needs more than pushStrength. Walk left through the pink monster: its layer is not in your mask."},
         {"2 Bounce", {23.f, 1.f}, "Same drop height, restitution 0.9 / 0.6 / 0.2: each rebound keeps e^2 of the height."},
         {"3 Slopes", {33.f, 1.f}, "Walk the hill. The rubber crate holds (tan 26.6 deg = 0.5 < muS), the icy one slides. Run on the ice: your feet slip."},
@@ -167,7 +207,17 @@ namespace {
         {"6 Water", {104.f, 1.f}, "Each body floats with the share of it its density gives: m / (area * rho)."},
         {"7 Drag", {131.f, 1.f}, "T drops the tower again: terminal speeds sqrt(m g / c) and m g / c. The fan holds two balls."},
         {"8 Gravity", {152.f, 1.f}, "Two moons orbit the planet under G m M / d^2 alone (gravityScale 0)."},
+        {"9 Tiles, CCD", {174.f, 1.f}, "The ground is a TileMap: walk its 45 deg ramp and 26.6 deg slope. The cannons fire at a 0.25 m wall and a 0.5 m shelf of tiles: turn continuous collision off in the panel and the balls go through."},
     }};
+
+    // Zone 9: a TileMap of half-metre cells from x 172 to 206, y -2 to 6.
+    constexpr V TilesOrigin{172.f, -2.f};
+    constexpr float TileSize = 0.5f;
+    constexpr int TileColumns = 68;
+    constexpr int TileRows = 16;
+    // The 0.25 m wall and the shelf of tiles (one cell, 0.5 m) the cannons fire at.
+    constexpr float WallLeft = 193.75f, WallRight = 194.f, WallTop = 2.f;
+    constexpr float ShelfLeft = 198.f, ShelfRight = 202.f, ShelfBottom = 5.f;
 
     // Water of zone 6: density in kg/m² (2D), a 1 m² crate of 30 kg floats half under.
     constexpr float WaterDensity = 60.f;
@@ -194,6 +244,7 @@ namespace {
         constexpr std::uint32_t World = 1u << 0;
         constexpr std::uint32_t Hero = 1u << 1;
         constexpr std::uint32_t Enemy = 1u << 2;
+        constexpr std::uint32_t Shot = 1u << 3;  // the cannons' balls: they pass through each other
     }
     // The monster of zone 1, left of the start: the hero walks through it.
     constexpr V MonsterStart{1.5f, 1.f};
@@ -226,6 +277,7 @@ namespace {
         ECS::Entity bridgeMiddle;
         ECS::Entity monster, monsterCrate;
         Shapes::Rectangle water{};
+        ECS::Entity tiles, wallCannon, shelfCannon;
     };
 
     class Level {
@@ -233,6 +285,7 @@ namespace {
             ECS::Registry world;
             ECS::SystemManager systems;
             Landmarks marks;
+            float shotSpeed = 40.f;  // m/s, the cannons of zone 9
 
             Level() {
                 Physics::install(world, systems);
@@ -304,7 +357,7 @@ namespace {
             void build() {
                 // Walls at both ends, and a ceiling over the springs for the grapple.
                 box({-3.f, -2.f}, {0.f, 14.f});
-                box({172.f, -2.f}, {175.f, 14.f});
+                box({206.f, -2.f}, {209.f, 14.f});
 
                 buildCrates();
                 buildBounce();
@@ -314,6 +367,7 @@ namespace {
                 buildWater();
                 buildDrag();
                 buildGravity();
+                buildTiles();
                 buildHero();
                 buildMonster();
             }
@@ -501,6 +555,50 @@ namespace {
                 }
             }
 
+            void buildTiles() {
+                // One entity for the whole ground of the zone: the engine looks up the few
+                // cells under each body, and merges the faces of neighboring tiles.
+                Component::TileMap map;
+                map.origin = TilesOrigin;
+                map.cellSize = TileSize;
+                map.resize(TileColumns, TileRows);
+                using Tile = Component::TileMap::Tile;
+                map.fill(0, 0, TileColumns - 1, 3, Tile::Solid);  // the floor, y -2 to 0
+                // A 45° ramp up 1.5 m (columns 8 to 10), a plateau, then a 26.6° slope down
+                // (two cells per half metre): x 176 to 184.
+                for (int step = 0; step < 3; ++step) {
+                    map.set(8 + step, 4 + step, Tile::SlopeUp);
+                    map.fill(9 + step, 4 + step, 17, 4 + step, Tile::Solid);
+                }
+                for (int step = 0; step < 3; ++step) {
+                    const int row = 6 - step, column = 18 + 2 * step;
+                    map.set(column, row, Tile::GentleDownHigh);
+                    map.set(column + 1, row, Tile::GentleDownLow);
+                    map.fill(18, row, column - 1, row, Tile::Solid);
+                }
+                // The shelf the second cannon fires down at: one row of tiles, 5 m up.
+                const int shelfRow = static_cast<int>((ShelfBottom - TilesOrigin.y) / TileSize);
+                map.fill(static_cast<int>((ShelfLeft - TilesOrigin.x) / TileSize), shelfRow,
+                         static_cast<int>((ShelfRight - TilesOrigin.x) / TileSize) - 1, shelfRow, Tile::Solid);
+                marks.tiles = world.spawnEntity();
+                world.addComponent(marks.tiles, map);
+
+                // A crate to push over the joints (walk left of it first: on the way, it would
+                // slide down to the wall and stop the shots), a ball to roll down the slope.
+                body(Collider::Box{{0.4f, 0.4f}}, {173.f, 0.4f}, 10.f, Color::Crate);
+                body(Collider::Circle{0.35f}, {180.f, 1.86f}, 3.f, Color::Ball);
+
+                // The thin wall, and the two cannons.
+                box({WallLeft, 0.f}, {WallRight, WallTop}, Color::Purple);
+                marks.wallCannon = world.spawnEntity();
+                world.addComponent(marks.wallCannon, Cannon{{187.5f, 0.6f}, {1.f, 0.f}, Shapes::Rectangle{{WallRight + ShotRadius, -2.f}, {206.f, 14.f}},
+                                                            WallRight - WallLeft, 0.f});
+                marks.shelfCannon = world.spawnEntity();
+                world.addComponent(marks.shelfCannon, Cannon{{200.f, 9.5f}, {0.f, -1.f},
+                                                             Shapes::Rectangle{{ShelfLeft, -2.f}, {ShelfRight, ShelfBottom - ShotRadius}},
+                                                             TileSize, 9.5f - (ShelfBottom + TileSize)});
+            }
+
             void buildHero() {
                 const ECS::Entity hero = world.spawnEntity();
                 world.addComponent(hero, Component::Transform{Zones[0].spawn, 0.f});
@@ -522,6 +620,7 @@ namespace {
             // ---------------------------------------------------------- level scripts, run before each step
 
             void runScripts() {
+                fireCannons();
                 for (auto [entity, transform, rigid, patrol] : world.view<Component::Transform, Component::RigidBody, Patrol>()) {
                     if (transform.position.x >= patrol.toX) {
                         rigid.velocity = V(-patrol.speed, 0.f);
@@ -533,13 +632,79 @@ namespace {
                 }
             }
 
-            void redrop() {
-                for (auto [entity, transform, rigid, drop] : world.view<Component::Transform, Component::RigidBody, Redrop>()) {
-                    transform.position = drop.position;
-                    transform.rotation = 0.f;
-                    rigid.velocity = {};
-                    rigid.angularVelocity = 0.f;
+            void fireCannons() {
+                std::vector<ECS::Entity> ready;
+                for (auto [entity, cannon] : world.view<Cannon>()) {
+                    cannon.timer += Step;
+                    if (cannon.timer >= cannon.period) {
+                        cannon.timer -= cannon.period;
+                        ready.push_back(entity);
+                    }
                 }
+                for (const ECS::Entity e : ready) {  // spawned after the view, not while walking it
+                    Cannon& cannon = world.getComponent<Cannon>(e);
+                    const float behind = std::fmod(static_cast<float>(cannon.fired) * 0.618034f, 1.f) * shotSpeed * Step;
+                    ++cannon.fired;
+                    const ECS::Entity ball = body(Collider::Circle{ShotRadius}, cannon.muzzle - cannon.direction * behind, 0.5f, Color::Ball,
+                                                  Material{0.5f, 0.5f, 0.3f});
+                    world.getComponent<Component::RigidBody>(ball).velocity = cannon.direction * shotSpeed;
+                    Collider& c = world.getComponent<Collider>(ball);
+                    c.layer = Layer::Shot;
+                    c.mask = ~Layer::Shot;
+                    world.addComponent(ball, Shot{e});
+                }
+            }
+
+            /** Counts the shots past their obstacle, removes the old ones. */
+            void updateShots() {
+                std::vector<ECS::Entity> old;
+                for (auto [entity, transform, shot] : world.view<Component::Transform, Shot>()) {
+                    shot.age += Step;
+                    Cannon& cannon = world.getComponent<Cannon>(shot.cannon);
+                    const V p = transform.position;
+                    if (!shot.through && p.x > cannon.farSide.min.x && p.x < cannon.farSide.max.x && p.y > cannon.farSide.min.y
+                        && p.y < cannon.farSide.max.y) {
+                        shot.through = true;
+                        ++cannon.through;
+                    }
+                    if (shot.age > ShotLife) old.push_back(entity);
+                }
+                for (const ECS::Entity e : old) world.killEntity(e);
+            }
+
+            /**
+             * Share of shots through without continuous collision: tested only at the end
+             * of each step, a shot crosses unless a step ends with its center between the
+             * near face, r before it, and the obstacle's middle, e / 2 + r of its v dt.
+             */
+            [[nodiscard]] float expectedThrough(const Cannon& cannon) {
+                const float g = -world.getResource<Resource::GravitySettings>().gravity.y;
+                const float speed = std::sqrt(shotSpeed * shotSpeed + 2.f * g * cannon.drop);
+                return std::max(0.f, 1.f - (cannon.thickness * 0.5f + ShotRadius) / (speed * Step));
+            }
+
+            void resetShotCounts() {
+                for (auto [entity, cannon] : world.view<Cannon>()) cannon.fired = cannon.through = 0;
+            }
+
+            [[nodiscard]] bool continuousCollision() {
+                return std::isfinite(world.getResource<Resource::CollisionSettings>().continuousFraction);
+            }
+
+            void setContinuousCollision(bool on) {
+                world.getResource<Resource::CollisionSettings>().continuousFraction = on ? 0.5f : std::numeric_limits<float>::infinity();
+            }
+
+            void redrop() {
+                world.runDeferred([this] {
+                    for (auto [entity, transform, rigid, drop] : world.view<Component::Transform, Component::RigidBody, Redrop>()) {
+                        transform.position = drop.position;
+                        transform.rotation = 0.f;
+                        rigid.velocity = {};
+                        rigid.angularVelocity = 0.f;
+                        Physics::rememberTransform(world, entity);  // drawn back at once, not sliding back
+                    }
+                });
             }
 
             /** Pushes everything around point away for one step: a RadialField removed after it. */
@@ -601,6 +766,7 @@ namespace {
                 runScripts();
                 systems.update(world, Physics::Step);
                 removeBlasts();
+                updateShots();
             }
 
             // ---------------------------------------------------------- measurements
@@ -753,7 +919,7 @@ namespace {
         View view;
         bool paused = false, stepRequested = false, debug = false, follow = true;
         float timeScale = 1.f;
-        double accumulator = 0.0;
+        Physics::FixedStep clock;  // whole steps of Physics::Step from the frames, at most 0.25 s of them a frame
         float heldMove = 0.f;  // --move: input held without a keyboard
 
         // Interactions
@@ -767,7 +933,7 @@ namespace {
         void reset() {
             level = std::make_unique<Level>();
             tracking.reset();
-            accumulator = 0.0;
+            clock.reset();
             grab = grabSpring = rope = ECS::Entity{};
             rings.clear();
         }
@@ -780,6 +946,7 @@ namespace {
             releaseRope();
             level->world.getComponent<Component::Transform>(hero).position = Zones[zone].spawn;
             level->world.getComponent<Component::RigidBody>(hero).velocity = {};
+            Physics::rememberTransform(level->world, hero);  // drawn there at once
             view.center = Zones[zone].spawn + V(4.f, 2.f);
         }
 
@@ -870,7 +1037,7 @@ namespace {
             input().jump = jump;
 
             if (!keys) return;
-            for (int i = 0; i < 8; ++i) {
+            for (int i = 0; i < static_cast<int>(Zones.size()); ++i) {
                 if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_1 + i), false)) teleport(static_cast<std::size_t>(i));
             }
             if (ImGui::IsKeyPressed(ImGuiKey_R, false)) reset();
@@ -925,22 +1092,21 @@ namespace {
             readInput();
 
             if (!paused) {
-                accumulator += seconds * static_cast<double>(timeScale);
-                int budget = 8;  // never more than 8 steps per frame: a slow frame slows the game instead of freezing it
-                while (accumulator >= Physics::Step && budget-- > 0) {
+                for (int steps = clock.advance(seconds, static_cast<double>(timeScale)); steps > 0; --steps) {
                     timedStep();
-                    accumulator -= Physics::Step;
                 }
-                accumulator = std::min(accumulator, Physics::Step);
             } else if (stepRequested) {
                 timedStep();
             }
             stepRequested = false;
+            // Drawn between the last two steps, as far as the frame is into the next one; paused, where they are.
+            const float alpha = paused ? 1.f : static_cast<float>(clock.alpha());
+            level->world.setResource<Resource::RenderInterpolation>(Resource::RenderInterpolation{alpha});
             for (Ring& ring : rings) ring.age += static_cast<float>(seconds);
             std::erase_if(rings, [](const Ring& r) { return r.age > 0.35f; });
 
             if (follow) {
-                const V target = level->position(level->marks.hero) + V(0.f, 2.f);
+                const V target = Physics::interpolated(level->world, level->marks.hero).position + V(0.f, 2.f);
                 view.center = view.center + (target - view.center) * std::min(1.f, static_cast<float>(seconds) * 4.f);
             }
             drawWorld(ImGui::GetBackgroundDrawList(), worldMin, worldMax);
@@ -963,8 +1129,24 @@ namespace {
             for (auto [entity, transform, field] : world.view<Component::Transform, Component::RadialField>()) {
                 dl->AddCircleFilled(view.toScreen(transform.position), field.radius * view.scale, Color::Field, 48);
             }
-            // Bodies and scenery, as the engine places them (Collider::worldShape).
-            for (auto [entity, transform, c] : world.view<Component::Transform, Collider>()) {
+            // Tiles, each as the engine collides with it (TileMap::tileCollider, a Box or a slope's Polygon).
+            for (auto [entity, tiles] : world.view<Component::TileMap>()) {
+                for (int y = 0; y < tiles.height; ++y) {
+                    for (int x = 0; x < tiles.width; ++x) {
+                        if (tiles.at(x, y) != Component::TileMap::Tile::Empty) {
+                            drawShape(dl, view, tiles.tileCollider(x, y).worldShape(tiles.tileTransform(x, y)), Color::Tile, 0.f);
+                        }
+                    }
+                }
+            }
+            // The cannons of zone 9: a barrel behind the muzzle.
+            for (auto [entity, cannon] : world.view<Cannon>()) {
+                dl->AddLine(view.toScreen(cannon.muzzle - cannon.direction * 1.2f), view.toScreen(cannon.muzzle - cannon.direction * 0.15f),
+                            Color::Heavy, 0.35f * view.scale);
+            }
+            // Bodies and scenery, as the engine places them (Collider::worldShape), between their last two steps.
+            for (auto [entity, physical, c] : world.view<Component::Transform, Collider>()) {
+                const Component::Transform transform = Physics::interpolated(world, entity);
                 const ImU32 color = world.hasComponents<Paint>(entity) ? world.getComponent<Paint>(entity).color : Color::Rock;
                 const bool isHero = entity == level->marks.hero;
                 const ImU32 fill = isHero && controller().mode == Component::CharacterController::Mode::Physics ? Color::HeroPhysics : color;
@@ -1009,7 +1191,7 @@ namespace {
         }
 
         [[nodiscard]] V attachPoint(ECS::Entity e, const V& local) const {
-            const auto& transform = level->world.getComponent<Component::Transform>(e);
+            const Component::Transform transform = Physics::interpolated(level->world, e);
             return transform.position + local.rotated(transform.rotation);
         }
 
@@ -1136,6 +1318,28 @@ namespace {
                             static_cast<double>(tracking.moonMax[0]), static_cast<double>(tracking.moonMin[1]), static_cast<double>(tracking.moonMax[1]));
             }
 
+            if (ImGui::CollapsingHeader("Zone 9: continuous collision", ImGuiTreeNodeFlags_DefaultOpen)) {
+                bool continuous = level->continuousCollision();
+                if (ImGui::Checkbox("Continuous collision (CCD)", &continuous)) {
+                    level->setContinuousCollision(continuous);
+                    level->resetShotCounts();
+                }
+                if (ImGui::SliderFloat("Shot speed", &level->shotSpeed, 5.f, 60.f, "%.0f m/s")) level->resetShotCounts();
+                ImGui::SameLine();
+                if (ImGui::Button("Count again")) level->resetShotCounts();
+                // Tested only at the end of each step, a body crosses as soon as its center can pass the
+                // obstacle's middle in one step: v dt > e / 2 + r.
+                const auto line = [&](const char* name, ECS::Entity e) {
+                    const Cannon& cannon = world.getComponent<Cannon>(e);
+                    ImGui::Text("  %s: %d through of %d", name, cannon.through, cannon.fired);
+                    ImGui::TextDisabled("    without CCD: %.0f %% expected, from v > (e / 2 + r) / dt = %.1f m/s",
+                                        static_cast<double>(100.f * level->expectedThrough(cannon)),
+                                        static_cast<double>((cannon.thickness * 0.5f + ShotRadius) / Step));
+                };
+                line("wall 0.25 m", m.wallCannon);
+                line("tile shelf 0.5 m", m.shelfCannon);
+            }
+
             if (ImGui::CollapsingHeader("Interactions", ImGuiTreeNodeFlags_DefaultOpen)) {
                 ImGui::SliderFloat("Blast force", &blastStrength, 1000.f, 40000.f, "%.0f N");
                 ImGui::SliderFloat("Blast radius", &blastRadius, 1.f, 8.f, "%.1f m");
@@ -1146,7 +1350,7 @@ namespace {
                                 static_cast<double>(std::max(0.f, (length - spring.restLength) * spring.stiffness)));
                 }
                 ImGui::TextWrapped("Q or A / D run, Space, Z or W jump. Left drag grabs, right click ropes (Z or W / S reel), "
-                                   "E or middle click explodes, B / O / H drop a crate / ball / hexagon, T drops again, 1-8 zones.");
+                                   "E or middle click explodes, B / O / H drop a crate / ball / hexagon, T drops again, 1-9 zones.");
             }
             ImGui::End();
         }
@@ -1350,6 +1554,38 @@ check.knownLimit("zone 5: rope middle sag alone (m)", -level.position(m.bridgeMi
         check.range("zone 1: walked left through the monster, to the wall (x)", level.position(m.hero).x, 0.39, 0.6);
         check.range("zone 1: the monster was not pushed (m)", level.position(m.monster).distanceTo(monsterBefore), 0.0, 0.01);
 
+        std::printf("-- zone 9: tiles and continuous collision\n");
+        demo.teleport(8);
+        run(0.5f);
+        input.move = 1.f;
+        for (int i = 0; i < 120 && level.position(m.hero).x < 179.f; ++i) demo.stepOnce();
+        check.range("zone 9: walked up the 45 deg tile ramp onto the plateau (feet y)", level.position(m.hero).y - 0.9f, 1.45, 1.55);
+        check(demo.controller().state.grounded, "zone 9: grounded on the tiles of the plateau", demo.controller().state.grounded ? 1.0 : 0.0, 1.0, 1.0);
+        for (int i = 0; i < 180 && level.position(m.hero).x < 185.f; ++i) demo.stepOnce();
+        input.move = 0.f;
+        run(0.3f);
+        check.range("zone 9: walked down the 26.6 deg tile slope to the floor (feet y)", level.position(m.hero).y - 0.9f, -0.01, 0.05);
+        const Cannon& wall = level.world.getComponent<Cannon>(m.wallCannon);
+        const Cannon& shelf = level.world.getComponent<Cannon>(m.shelfCannon);
+        level.shotSpeed = 40.f;
+        level.resetShotCounts();
+        run(6.f);
+        check.range("zone 9: CCD on, 40 m/s shots fired at the 0.25 m wall", wall.fired, 10.0, 100.0);
+        check.range("zone 9: CCD on, through the 0.25 m wall", wall.through, 0.0, 0.0);
+        check.range("zone 9: CCD on, 40 m/s shots fired at the tile shelf", shelf.fired, 10.0, 100.0);
+        check.range("zone 9: CCD on, through the 0.5 m tile shelf", shelf.through, 0.0, 0.0);
+        level.setContinuousCollision(false);
+        run(ShotLife);  // the shots fired with CCD are gone
+        level.resetShotCounts();
+        run(10.f);
+        char what[96];
+        const double wallExpected = level.expectedThrough(wall), shelfExpected = level.expectedThrough(shelf);
+        std::snprintf(what, sizeof what, "zone 9: CCD off, share through the 0.25 m wall vs %.2f", wallExpected);
+        check.range(what, static_cast<double>(wall.through) / wall.fired, wallExpected - 0.1, wallExpected + 0.1);
+        std::snprintf(what, sizeof what, "zone 9: CCD off, share through the 0.5 m tile shelf vs %.2f", shelfExpected);
+        check.range(what, static_cast<double>(shelf.through) / shelf.fired, shelfExpected - 0.1, shelfExpected + 0.1);
+        level.setContinuousCollision(true);
+
         std::printf("%s: %d failed, %d known limits\n", check.failures == 0 ? "all checks passed" : "some checks failed", check.failures, check.known);
         return check.failures == 0 ? 0 : 1;
     }
@@ -1369,12 +1605,12 @@ check.knownLimit("zone 5: rope middle sag alone (m)", -level.position(m.bridgeMi
         for (int i = 1; i < argc; ++i) {
             const bool hasValue = i + 1 < argc;
             if (!std::strcmp(argv[i], "--screenshot") && hasValue) options.screenshot = argv[++i];
-            else if (!std::strcmp(argv[i], "--zone") && hasValue) options.zone = static_cast<std::size_t>(std::clamp(std::atoi(argv[++i]), 1, 8) - 1);
+            else if (!std::strcmp(argv[i], "--zone") && hasValue) options.zone = static_cast<std::size_t>(std::clamp(std::atoi(argv[++i]), 1, static_cast<int>(Zones.size())) - 1);
             else if (!std::strcmp(argv[i], "--seconds") && hasValue) options.seconds = static_cast<float>(std::atof(argv[++i]));
             else if (!std::strcmp(argv[i], "--move") && hasValue) options.move = std::clamp(static_cast<float>(std::atof(argv[++i])), -1.f, 1.f);
             else if (!std::strcmp(argv[i], "--selftest")) options.selftest = true;
             else {
-                std::fprintf(stderr, "usage: %s [--zone 1-8] [--seconds s] [--move -1..1] [--screenshot file.bmp] [--selftest]\n", argv[0]);
+                std::fprintf(stderr, "usage: %s [--zone 1-9] [--seconds s] [--move -1..1] [--screenshot file.bmp] [--selftest]\n", argv[0]);
                 std::exit(2);
             }
         }

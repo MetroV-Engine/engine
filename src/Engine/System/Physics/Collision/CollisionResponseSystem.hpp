@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Engine/Resource/Physics/CollisionSettings.hpp"
@@ -24,6 +25,7 @@
 #include "Engine/Component/Physics/Collider.hpp"
 #include "Engine/Component/Physics/RigidBody.hpp"
 #include "Engine/Component/Physics/SurfaceContact.hpp"
+#include "Engine/Component/Physics/TileMap.hpp"
 #include "Engine/Component/Transform.hpp"
 #include "Engine/Resource/Physics/GravitySettings.hpp"
 
@@ -80,7 +82,12 @@ namespace Engine::System {
      * Masses come from the RigidBody: above Math::Epsilon a dynamic body;
      * 0 a kinematic one (a moving platform), which pushes and is never
      * pushed; no RigidBody, static scenery. Two of the last kinds never
-     * respond to each other.
+     * respond to each other. Tiles of a TileMap are static scenery: the tile's
+     * own shape, or the slab behind the straight run of faces merged into
+     * the pair, with the map's material (TileMap::tileCollider(),
+     * TileMap::run()). Their contact is computed again by TileMap::collide(),
+     * so a tile never pushes through an edge a neighbor covers, and a merged
+     * run pushes as one flat surface.
      *
      * Order: register it right after CollisionSystem, which runs after
      * IntegrationSystem. FrictionSystem reads the SurfaceContact in the next
@@ -206,13 +213,45 @@ namespace Engine::System {
             }
 
             void resolve(ECS::Registry& world, const Resource::CollisionPair& pair, const Step& step) {
-                Side a = side(world, pair.first);
-                Side b = side(world, pair.second);
+                if (pair.tiles) {
+                    // Tiles have no components of their own: their side is made here, for this pair.
+                    const Component::TileMap& map = world.getComponent<Component::TileMap>(pair.first);
+                    const Resource::CollisionPair::Tiles& tiles = *pair.tiles;
+                    const Side b = side(world, pair.second);
+                    if (tiles.single()) {
+                        Component::Transform tileTransform = map.tileTransform(tiles.x0, tiles.y0);
+                        const Component::Collider tile = map.tileCollider(tiles.x0, tiles.y0);
+                        resolve(Side{tileTransform, tile, nullptr, nullptr, 0.f}, b, pair, step,
+                                [&] { return map.collide(tiles.x0, tiles.y0, tile, b.collider, b.transform); });
+                        return;
+                    }
+                    // A merged run: its one surface, from the end its faces start at to the other.
+                    std::optional<Component::TileMap::Face> first = map.faceAlong(tiles.x0, tiles.y0, pair.contact.normal);
+                    std::optional<Component::TileMap::Face> last = map.faceAlong(tiles.x1, tiles.y1, pair.contact.normal);
+                    if (!first || !last) {
+                        return;  // the map changed since the detection
+                    }
+                    if (first->from > last->from || (first->from == last->from && first->to > last->to)) {
+                        std::swap(first, last);  // an end can be a corner, of no length, where the face at the other starts
+                    }
+                    Component::TileMap::Run surface = map.run(*first, *last);
+                    resolve(Side{surface.transform, surface.collider, nullptr, nullptr, 0.f}, b, pair, step,
+                            [&] { return map.collide(surface, b.collider, b.transform); });
+                    return;
+                }
+                const Side a = side(world, pair.first);
+                const Side b = side(world, pair.second);
+                resolve(a, b, pair, step, [&] { return Component::collide(a.collider, a.transform, b.collider, b.transform); });
+            }
+
+            /** @brief One pair, whose contact `collideNow` computes where the bodies are now. */
+            template <typename CollideNow>
+            void resolve(const Side& a, const Side& b, const Resource::CollisionPair& pair, const Step& step,
+                         const CollideNow& collideNow) {
                 if (!a.isDynamic() && !b.isDynamic()) {
                     return;  // nothing here can be moved by an impact
                 }
-                const std::optional<Collision::Contact> contact =
-                    Component::collide(a.collider, a.transform, b.collider, b.transform);
+                const std::optional<Collision::Contact> contact = collideNow();
                 if (!contact) {
                     return;  // already pushed apart by an earlier pair
                 }

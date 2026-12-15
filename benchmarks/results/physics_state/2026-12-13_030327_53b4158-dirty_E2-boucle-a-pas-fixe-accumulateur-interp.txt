@@ -1,0 +1,73 @@
+State of the physics against criteria C1-C8 of the hard point (step 0.0167 s)
+
+== C1  Cost of a full step, reference room (6008 tiles, 60 of them slopes, + 500 bodies)
+   tiles alone            median   0.001 ms   worst   0.002 ms
+   (the same tiles as entities, the level before E1: median 2.466 ms)
+   tiles + 500 bodies     median   2.606 ms   worst   4.277 ms   (600 steps after 2 s of fall)
+   bodies lost by 12 s: 126 of 500 (through the ground or a wall: a cheaper step)
+   worst step: 4.28 ms (threshold 8 ms)
+   (same room, tiles as entities: median 5.985 ms, worst 8.227 ms, 83 bodies lost)
+   (flat block of E0 and E1, 6 000 tiles: median 2.798 ms, worst 3.608 ms, 49 bodies lost)
+
+== C2  Capacity: dynamic bodies in the reference room within 4 ms (median step)
+     100 bodies           median   0.501 ms   worst   0.865 ms   0 lost
+     250 bodies           median   1.427 ms   worst   1.987 ms   5 lost
+     500 bodies           median   2.976 ms   worst   4.319 ms   119 lost
+    1000 bodies           median   5.037 ms   worst   8.730 ms   564 lost
+
+== C3  Tunneling: 10 000 seeded shots from 0 to 60 m/s at a platform 0.25 m thick
+   projectile: circle of radius 0.1 m, 1 kg, aimed down within 30 deg of the vertical,
+   0.5 to 3 m above the platform; through = its center ends below the platform
+    0-10 m/s    1642 shots       0 through (  0.0 %)
+   10-20 m/s    1699 shots     224 through ( 13.2 %)
+   20-30 m/s    1666 shots     736 through ( 44.2 %)
+   30-40 m/s    1702 shots    1041 through ( 61.2 %)
+   40-50 m/s    1652 shots    1087 through ( 65.8 %)
+   50-60 m/s    1639 shots    1205 through ( 73.5 %)
+   buckets: speed at launch; gravity adds up to 7.7 m/s before the impact
+   slowest impact that went through: 9.79 m/s
+   a step that carries the center past the middle of the platform pushes it out below:
+   v * dt > 0.125 + 0.1 m, so v > 13.5 m/s (skipping the platform whole needs v > 27 m/s)
+
+== C4  Stack of 10 crates of 1 m (20 kg each) on the ground for 10 s
+   top crate at 10 s:                40.9 mm lower
+   from 1 to 10 s, top crate up to    216.3 mm lower and up to   1739.8 mm higher
+   largest sideways drift of a crate: 0.015 mm
+
+== C5  400 kg crate pushed by the character for 1.5 s (static friction 1 962 N > push 1 000 N)
+   the crate moved 32.32 mm
+
+== C6  Jump height (jumpHeight 2.5 m) displayed at 30 to 240 Hz, through Physics::FixedStep
+   band: 2.5 m (-0.1 mm for float rounding) to 2.5 m + g Step^2 / 8 = 2.5003 m: the physics always steps 1/60 s
+   30 Hz, constant            2.5003 m   drawn  2.5003 m   in
+   60 Hz, constant            2.5003 m   drawn  2.5003 m   in
+   144 Hz, constant           2.5003 m   drawn  2.5001 m   in
+   240 Hz, constant           2.5003 m   drawn  2.5003 m   in
+   varying, 30 to 240 Hz      2.5003 m   drawn  2.5000 m   in
+   the five heights are bit-identical; drawn: the highest frame, up to a step behind
+   (the loop before E2, one step of the frame's duration, varying 30 to 240 Hz: 2.4351 m, 64.9 mm off)
+
+== C7  Determinism: two runs of 10 000 steps with the same inputs (200 bodies + a character)
+   state hash after 10 000 steps: 84851ddf6ed3bc5f and 84851ddf6ed3bc5f
+   displayed at a varying 30 to 240 Hz through FixedStep: 84851ddf6ed3bc5f, the same
+   compare this hash between machines and compilers: same binary inputs must give it
+
+== C8  Contact precision far from the origin: 1 000 crates resting on a ground, whole engine
+   (benchmark #65 measures sweep() alone; here positions are the engine's float Transforms)
+        100 m   worst gap error      3.815 um      0 wrong contact decisions
+       1000 m   worst gap error     30.547 um      0 wrong contact decisions
+      10000 m   worst gap error    243.783 um      0 wrong contact decisions
+     100000 m   worst gap error   3905.952 um      0 wrong contact decisions
+   float spacing of a position at 100 km: 7.812 mm
+
+PASS  C1  median step 2.61 ms (<= 4 ms), worst <= 8 ms, 126 of 500 bodies lost
+FAIL  C2  500 bodies within 4 ms (>= 2 000)
+FAIL  C3  4293 shots went through (0)
+FAIL  C4  top of the stack up to 216 mm lower from 1 to 10 s (<= 10 mm, no rise)
+FAIL  C5  crate moved 32.32 mm (<= 1 mm)
+PASS  C6  worst jump 0.3 mm away from 2.5 m
+PASS  C7  two runs bit-identical over 10 000 steps, and at any frame rate
+FAIL  C8  worst contact error 3906.0 um up to 100 km (<= 10 um, 0 wrong)
+
+csv-header: c1_median_ms,c1_worst_ms,c1_tiles_ms,c1_lost,c2_bodies,c3_through,c4_sink_mm,c4_rise_mm,c5_moved_mm,c6_worst_mm,c7_identical,c8_worst_um,passed,run
+csv-values: 2.60634,4.27662,0.000723,126,500,4293,216.291,1739.82,32.3181,0.30911,1,3905.95,3,8

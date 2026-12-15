@@ -15,7 +15,10 @@
  * is the moving shape's center at that moment; Hit::normal is the still
  * shape's surface normal there, pointing back at the moving one. Shapes
  * that already overlap at the start give no hit: test them with collide()
- * first.
+ * first. Shapes in contact at the start, moving into each other, hit at 0,
+ * or give no hit when rounding puts them a hair into each other: never a
+ * hit on a far face, through the shape (a circle in contact with a long
+ * plank used to hit its far face, see Detail::roundedHit()).
  */
 
 #include <algorithm>
@@ -30,6 +33,49 @@
 #include "Shapes.hpp"
 
 namespace Engine::Collision {
+    namespace Detail {
+        /**
+         * @brief The hit of a circle of `radius`, from `origin`, whose center's ray first
+         *        meets the pieces of `shape` grown by the radius at `fraction` of `delta`.
+         *        `shape` is translated so that `origin` is at (0, 0).
+         *
+         * The normal goes from the shape's closest point to the circle's center, as in
+         * collide(). It does not depend on which piece found the contact, so it is right
+         * where two pieces meet.
+         *
+         * A first contact is on the grown shape's surface: a radius from the shape. A
+         * piece met closer to the shape than half the radius was met from inside the
+         * grown shape: the circle started in contact, a hair inside by rounding (the
+         * pieces are rounded where the overlap test is not), the piece it started in did
+         * not count, and the ray went on through the shape to another one. Across a plank
+         * 200 m long, turned, that was its far face for 1.6 % of the circles in contact.
+         * It touches at the start instead: a hit at 0 when moving inwards.
+         */
+        template <typename Shape>
+        [[nodiscard]] inline std::optional<Hit> roundedHit(
+            const Shape& shape, const Vector2f& origin, const Vector2f& delta, float radius, float fraction) noexcept {
+            const Vector2f center = delta * fraction;  // where the circle's center touches, around (0, 0)
+            const Vector2f outward = center - shape.closestPoint(center);
+            const float length = outward.length();
+            if (length < radius * 0.5f) {
+                const Vector2f away = -shape.closestPoint(Vector2f::zero());  // from the shape to the start
+                const float distance = away.length();
+                if (distance < radius * 1.5f) {
+                    if (distance > 0.f && away.dot(delta) < 0.f) {
+                        return Hit{0.f, origin, Vector2f(away.x / distance, away.y / distance)};
+                    }
+                    return std::nullopt;
+                }
+            }
+            // Divided per coordinate, not with Vector2's / (a multiply by 1 / length, off by a
+            // float step): on a side, (0, d) / d must be exactly (0, 1). (Length 0 only when
+            // the radius underflows: then face the motion.)
+            const Vector2f normal = length > 0.f ? Vector2f(outward.x / length, outward.y / length)
+                                                 : Vector2f(-delta.x / delta.length(), -delta.y / delta.length());
+            return Hit{fraction, origin + center, normal};  // back to world space
+        }
+    }
+
     /** @brief First contact of a moving rectangle with a still rectangle. */
     [[nodiscard]] constexpr std::optional<Hit> sweep(
         const Rectangle& moving, const Vector2f& delta, const Rectangle& target) noexcept {
@@ -87,19 +133,7 @@ namespace Engine::Collision {
         if (fraction > 1.f) {
             return std::nullopt;
         }
-
-        // The normal of the rounded rectangle at the contact: from the rectangle's closest
-        // point to the circle's center, as in collide(). It does not depend on which piece
-        // found the contact, so it is right where two pieces meet.
-        const Vector2f center = delta * fraction;  // where the circle's center touches, around (0, 0)
-        const Vector2f outward = center - box.closestPoint(center);
-        const float length = outward.length();
-        // Divided per coordinate, not with Vector2's / (a multiply by 1 / length, off by a
-        // float step): on a side, (0, d) / d must be exactly (0, 1). (Length 0 only when
-        // the radius underflows: then face the motion.)
-        const Vector2f normal = length > 0.f ? Vector2f(outward.x / length, outward.y / length)
-                                             : Vector2f(-delta.x / delta.length(), -delta.y / delta.length());
-        return Hit{fraction, origin + center, normal};  // back to world space
+        return Detail::roundedHit(box, origin, delta, radius, fraction);
     }
 
     /**
@@ -235,16 +269,7 @@ namespace Engine::Collision {
         if (fraction > 1.f) {
             return std::nullopt;
         }
-
-        // The normal of the rounded polygon at the contact: from the polygon's closest point
-        // to the circle's center, as in collide(). It does not depend on which piece found
-        // the contact, so it is right where two pieces meet.
-        const Vector2f center = delta * fraction;
-        const Vector2f outward = center - shape.closestPoint(center);
-        const float length = outward.length();
-        const Vector2f normal = length > 0.f ? Vector2f(outward.x / length, outward.y / length)
-                                             : Vector2f(-delta.x / delta.length(), -delta.y / delta.length());
-        return Hit{fraction, origin + center, normal};
+        return Detail::roundedHit(shape, origin, delta, radius, fraction);
     }
 
     /**

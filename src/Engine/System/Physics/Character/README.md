@@ -50,7 +50,9 @@ Two modes decide who moves the character:
   or when the game sets the mode back to `Controlled`.
 
 Every unit is SI: m, m/s, m/s², s, N. The physics is tuned for a fixed step of
-1/60 s (`Physics::Step`): the jump height and the stability depend on it.
+1/60 s (`Physics::Step`): the jump height and the stability depend on it. Run
+it from a `Physics::FixedStep` ([the game loop](../README.md#the-game-loop-fixed-steps-smooth-drawing)),
+whatever the display's rate: the jump is then the same at 30 or 240 Hz.
 
 One physics step, in the order `Physics::install` registers the systems:
 
@@ -216,7 +218,10 @@ v = g·dt/2 + √((g·dt/2)² + 2·g·h)
 ```
 
 The apex is never below `h`, and at most `g·dt² / 8` above (0.3 mm at 60 Hz):
-the character always clears a ledge of the advertised height.
+the character always clears a ledge of the advertised height. That holds for
+one constant `dt`: stepped by the frame's duration at a rate varying from 30 to
+240 Hz, the jump was 65 mm short. Through `Physics::FixedStep`, it is 2.5003 m
+at any rate (`bench_physics_state`, criterion C6).
 
 ### Variable jump and fall
 
@@ -227,8 +232,9 @@ the character always clears a ledge of the advertised height.
   `fallGravityMultiplier`. With 1.5, the fall takes √1.5 times less time than
   the rise, and `jumpHeight` is unchanged.
 - **Terminal speed**: the fall is capped at `maxFallSpeed`, in both modes.
-  Keep it under the thinnest platform's thickness × 60 (60 m/s for 1 m at
-  60 Hz): faster, a step could skip through it.
+  A fall faster than half the character's width per step (12 m/s for the
+  default 0.8 m) is swept by `ContinuousCollisionSystem`: the character lands
+  on the thinnest platform, even a moving one, instead of skipping through it.
 
 ## The ground
 
@@ -383,8 +389,10 @@ thrown character slides to a stop over `v² / (2 µ g)`.
 - **Very heavy crate**: a 400 kg crate, whose static friction (1962 N) exceeds
   `pushStrength` (1000 N), should not move. Pushed for 1.5 s, it still moves
   3.2 cm. This is one of the two known limits of the demo's self-test.
-- **No continuous detection**: at `maxFallSpeed`, one step moves the character
-  0.42 m. A platform thinner than that can be skipped.
+- **Landing from a fast fall**: above 12 m/s, the character stops where its
+  fall first touches the ground (continuous collision), and loses the rest of
+  that step's motion: at most 1/60 s of travel, once. Running (7 m/s) is never
+  swept.
 - **One surface**: standing across two grounds, the character sees only one,
   the one under its center.
 - **Not provided yet**: wall jump, wall slide, ladders, crouching. These are

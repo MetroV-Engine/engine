@@ -1,0 +1,64 @@
+State of the physics against criteria C1-C8 of the hard point (step 0.0167 s)
+
+== C1  Cost of a full step, reference room (6 000 tiles + 500 bodies)
+   tiles alone            median   2.278 ms   worst   2.698 ms
+   tiles + 500 bodies     median   6.225 ms   worst   8.432 ms   (600 steps after 2 s of fall)
+   worst step: 8.43 ms (threshold 8 ms)
+
+== C2  Capacity: dynamic bodies in the reference room within 4 ms (median step)
+     100 bodies           median   3.349 ms   worst   4.036 ms
+     250 bodies           median   4.427 ms   worst   5.635 ms
+
+== C3  Tunneling: 10 000 seeded shots from 0 to 60 m/s at a platform 0.25 m thick
+   projectile: circle of radius 0.1 m, 1 kg, aimed down within 30 deg of the vertical,
+   0.5 to 3 m above the platform; through = its center ends below the platform
+    0-10 m/s    1642 shots       0 through (  0.0 %)
+   10-20 m/s    1699 shots     224 through ( 13.2 %)
+   20-30 m/s    1666 shots     736 through ( 44.2 %)
+   30-40 m/s    1702 shots    1041 through ( 61.2 %)
+   40-50 m/s    1652 shots    1087 through ( 65.8 %)
+   50-60 m/s    1639 shots    1205 through ( 73.5 %)
+   buckets: speed at launch; gravity adds up to 7.7 m/s before the impact
+   slowest impact that went through: 9.79 m/s
+   a step that carries the center past the middle of the platform pushes it out below:
+   v * dt > 0.125 + 0.1 m, so v > 13.5 m/s (skipping the platform whole needs v > 27 m/s)
+
+== C4  Stack of 10 crates of 1 m (20 kg each) on the ground for 10 s
+   top crate at 10 s:                40.9 mm lower
+   from 1 to 10 s, top crate up to    216.3 mm lower and up to   1739.8 mm higher
+   largest sideways drift of a crate: 0.015 mm
+
+== C5  400 kg crate pushed by the character for 1.5 s (static friction 1 962 N > push 1 000 N)
+   the crate moved 32.32 mm
+
+== C6  Jump height (jumpHeight 2.5 m) from 30 to 240 Hz, one step per frame (no accumulator yet)
+   band: 2.5 m (-0.1 mm for float rounding) to 2.5 m + g dt^2 / 8
+   30 Hz, constant            2.5004 m   band [2.5, 2.5014]   in
+   60 Hz, constant            2.5003 m   band [2.5, 2.5003]   in
+   144 Hz, constant           2.5000 m   band [2.5, 2.5001]   in
+   240 Hz, constant           2.5000 m   band [2.5, 2.5000]   in
+   varying, 30 to 240 Hz      2.4351 m   band [2.5, 2.5014]   OUT
+
+== C7  Determinism: two runs of 10 000 steps with the same inputs (200 bodies + a character)
+   state hash after 10 000 steps: 268ffa29297f51a3 and 268ffa29297f51a3
+   compare this hash between machines and compilers: same binary inputs must give it
+
+== C8  Contact precision far from the origin: 1 000 crates resting on a ground, whole engine
+   (benchmark #65 measures sweep() alone; here positions are the engine's float Transforms)
+        100 m   worst gap error      3.815 um      0 wrong contact decisions
+       1000 m   worst gap error     30.547 um      0 wrong contact decisions
+      10000 m   worst gap error    243.783 um      0 wrong contact decisions
+     100000 m   worst gap error   3905.952 um      0 wrong contact decisions
+   float spacing of a position at 100 km: 7.812 mm
+
+FAIL  C1  median step 6.22 ms (<= 4 ms), worst <= 8 ms
+FAIL  C2  100 bodies within 4 ms (>= 2 000)
+FAIL  C3  4293 shots went through (0)
+FAIL  C4  top of the stack up to 216 mm lower from 1 to 10 s (<= 10 mm, no rise)
+FAIL  C5  crate moved 32.32 mm (<= 1 mm)
+FAIL  C6  worst jump 64.9 mm away from 2.5 m
+PASS  C7  two runs bit-identical over 10 000 steps
+FAIL  C8  worst contact error 3906.0 um up to 100 km (<= 10 um, 0 wrong)
+
+csv-header: c1_median_ms,c1_worst_ms,c1_tiles_ms,c2_bodies,c3_through,c4_sink_mm,c4_rise_mm,c5_moved_mm,c6_worst_mm,c7_identical,c8_worst_um,passed,run
+csv-values: 6.22494,8.43194,2.27821,100,4293,216.291,1739.82,32.3181,64.927,1,3905.95,1,8

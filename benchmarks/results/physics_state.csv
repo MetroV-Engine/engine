@@ -1,0 +1,6 @@
+date,commit,label,machine,c1_median_ms,c1_worst_ms,c1_tiles_ms,c1_lost,c2_bodies,c3_through,c3_extra_through,c4_sink_mm,c4_rise_mm,c5_moved_mm,c6_worst_mm,c7_identical,c8_worst_um,passed,run
+2026-12-06T16:44:34+0900,53b4158-dirty,"E0 base de référence (avant les expériences)","11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",6.22494,8.43194,2.27821,,100,4293,,216.291,1739.82,32.3181,64.927,1,3905.95,1,8
+2026-12-06T17:00:01+0900,53b4158-dirty,"E1 tuiles dans leur grille (TileMap) + fusion des faces","11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",2.82884,3.59373,0.000583,,500,4293,,216.291,1739.82,32.3181,64.927,1,3905.95,2,8
+2026-12-06T18:04:28+0900,53b4158-dirty,"E1b pentes dans le TileMap + salle de référence avec relief","11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",2.54074,5.1893,0.001112,126,500,4293,,216.291,1739.82,32.3181,64.927,1,3905.95,2,8
+2026-12-13T03:03:27+0900,53b4158-dirty,"E2 boucle à pas fixe (accumulateur) + interpolation du rendu","11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",2.60634,4.27662,0.000723,126,500,4293,,216.291,1739.82,32.3181,0.30911,1,3905.95,3,8
+2026-12-13T20:35:04+0900,53b4158-dirty,"E3 CCD contre le statique, les tuiles et les plateformes","11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",3.07823,5.77976,0.000692,124,500,0,0,216.291,1739.82,32.3181,0.30911,1,3905.95,4,8

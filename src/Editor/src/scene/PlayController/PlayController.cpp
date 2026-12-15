@@ -54,6 +54,8 @@ void PlayController::play()
         }
         _playTime = 0.0;
         _frames = 0;
+        _steps = 0;
+        _clock.reset();
     }
     setState(PlayState::Playing);
 }
@@ -84,7 +86,9 @@ void PlayController::step()
             return; // begin() failed
     }
     pause();
-    advance(StepDuration);
+    _frames++;
+    if (advance())
+        _simulation.interpolate(1.0); // paused: drawn where it is
 }
 
 void PlayController::setTimeScale(double scale)
@@ -96,19 +100,24 @@ void PlayController::update(double frameDuration)
 {
     if (_state != PlayState::Playing)
         return;
-    advance(std::min(frameDuration, MaxFrameDuration) * _timeScale);
+    _frames++;
+    for (int steps = _clock.advance(frameDuration, _timeScale); steps > 0; steps--)
+        if (!advance())
+            return;
+    // Before the first step, what was kept as the start of a step may be from an earlier play.
+    _simulation.interpolate(_steps > 0 ? _clock.alpha() : 1.0);
 }
 
-bool PlayController::advance(double dt)
+bool PlayController::advance()
 {
     try {
-        _simulation.update(dt);
+        _simulation.update(StepDuration);
     } catch (const std::exception &e) {
         Logger::instance().error("Game", std::string("Game paused after an error: ") + e.what());
         setState(PlayState::Paused);
         return false;
     }
-    _playTime += dt;
-    _frames++;
+    _playTime += StepDuration;
+    _steps++;
     return true;
 }

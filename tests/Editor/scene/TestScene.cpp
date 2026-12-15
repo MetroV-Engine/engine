@@ -23,6 +23,7 @@ struct FakeSimulation : Simulation
 {
     std::vector<std::string> calls;
     double time = 0.0;
+    std::vector<double> alphas;
     bool failBegin = false;
     bool failUpdate = false;
     bool failEnd = false;
@@ -40,6 +41,7 @@ struct FakeSimulation : Simulation
         calls.push_back("update");
         time += dt;
     }
+    void interpolate(double alpha) override { alphas.push_back(alpha); }
     void end() override
     {
         calls.push_back("end");
@@ -74,15 +76,15 @@ void run_play_controller_tests()
         std::vector<PlayState> states;
         play.setOnStateChanged([&](PlayState state) { states.push_back(state); });
         expect(play.isStopped());
-        play.update(0.016);
+        play.update(PlayController::StepDuration);
         expect(simulation.calls.empty());
 
         play.play();
         play.play(); // Already playing
-        play.update(0.016);
+        play.update(PlayController::StepDuration);
         play.pause();
         play.pause(); // Already paused
-        play.update(0.016); // Paused: nothing runs
+        play.update(PlayController::StepDuration); // Paused: nothing runs
         play.play();
         play.stop();
         play.stop(); // Already stopped
@@ -90,15 +92,42 @@ void run_play_controller_tests()
         expect(states == std::vector<PlayState>{PlayState::Playing, PlayState::Paused, PlayState::Playing, PlayState::Stopped});
     };
 
+    "fixed steps: a frame runs the steps it holds, the rest waits, the display is told how far it is"_test = [] {
+        FakeSimulation simulation;
+        PlayController play(simulation);
+        play.play();
+        // 144 Hz: a step every 2.4 frames, always of StepDuration.
+        for (int i = 0; i < 144; i++)
+            play.update(1.0 / 144.0);
+        expect(play.getStepCount() == 60_ull);
+        expect(play.getFrameCount() == 144_ull);
+        expect(std::abs(simulation.time - 1.0) < 1e-12);
+        expect(simulation.calls.size() == 61_ul) << "begin, then 60 steps";
+        expect(simulation.alphas.size() == 144_ul) << "one interpolate() a frame";
+        // The first step comes on the third frame (2.4 frames a step): until then, drawn where it is.
+        expect(simulation.alphas[0] == 1.0 && simulation.alphas[1] == 1.0);
+        for (std::size_t i = 2; i < simulation.alphas.size(); i++)
+            expect(simulation.alphas[i] >= 0.0 && simulation.alphas[i] < 1.0);
+        // Half a step: no step, half way to the next.
+        play.update(PlayController::StepDuration * 0.5);
+        expect(play.getStepCount() == 60_ull);
+        expect(std::abs(simulation.alphas.back() - 0.5) < 1e-9);
+        expect(std::abs(play.getInterpolation() - 0.5) < 1e-9);
+        // 30 Hz: two steps a frame.
+        play.update(1.0 / 30.0);
+        expect(play.getStepCount() == 62_ull);
+    };
+
     "the time scale speeds the game up, clamped; a long frame is cut"_test = [] {
         FakeSimulation simulation;
         PlayController play(simulation);
         play.setTimeScale(2.0);
         play.play();
-        play.update(0.01);
-        expect(simulation.time == 0.02_d);
-        play.update(1.0); // A hitch: at most MaxFrameDuration
-        expect(std::abs(simulation.time - (0.02 + PlayController::MaxFrameDuration * 2.0)) < 1e-12);
+        play.update(PlayController::StepDuration);
+        expect(play.getStepCount() == 2_ull) << "twice as fast: two steps a frame";
+        play.update(1.0); // A hitch: counts as MaxFrameDuration, times 2
+        expect(play.getStepCount() == 32_ull);
+        expect(std::abs(simulation.time - (PlayController::StepDuration * 2.0 + PlayController::MaxFrameDuration * 2.0)) < 1e-12);
         expect(play.getPlayTime() == simulation.time);
         expect(play.getFrameCount() == 2_ull);
         play.setTimeScale(100.0);
@@ -113,8 +142,10 @@ void run_play_controller_tests()
         play.step();
         expect(play.getState() == PlayState::Paused);
         expect(play.getPlayTime() == PlayController::StepDuration);
+        expect(simulation.alphas == std::vector<double>{1.0}) << "paused: drawn where it is";
         play.step();
         expect(play.getFrameCount() == 2_ull);
+        expect(play.getStepCount() == 2_ull);
     };
 
     "a failing game: not started, paused on an error, stopped anyway"_test = [] {
@@ -131,7 +162,7 @@ void run_play_controller_tests()
         simulation.failBegin = false;
         simulation.failUpdate = true;
         play.play();
-        play.update(0.016);
+        play.update(PlayController::StepDuration);
         expect(play.getState() == PlayState::Paused);
         expect(log.contains(LogLevel::Error, "Game paused after an error: division by zero"));
 

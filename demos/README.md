@@ -18,12 +18,15 @@ cmake --build cmake-build-demos --target demo_collision demo_friction demo_sprin
 ```
 
 Each demo is built only when the engine code it shows exists on the current
-branch (see [CMakeLists.txt](CMakeLists.txt)).
+branch (see [CMakeLists.txt](CMakeLists.txt)). The executables land at the root
+of the build directory (`cmake-build-demos/demo_showcase`, ...). After a change
+in the engine, the same `cmake --build` line rebuilds what depends on it; then
+`./cmake-build-demos/demo_showcase --selftest` checks the whole level.
 
 ## demo_collision
 
 ```sh
-./cmake-build-demos/demos/demo_collision
+./cmake-build-demos/demo_collision
 ```
 
 An interactive test bench for the collision geometry
@@ -53,13 +56,13 @@ origin (see [BenchCollisionRecentering.cpp](../benchmarks/BenchCollisionRecenter
 a few frames, saves the image and quits, for example without a display:
 
 ```sh
-SDL_VIDEO_DRIVER=offscreen ./cmake-build-demos/demos/demo_collision --screenshot sweep.bmp --mode sweep
+SDL_VIDEO_DRIVER=offscreen ./cmake-build-demos/demo_collision --screenshot sweep.bmp --mode sweep
 ```
 
 ## demo_friction
 
 ```sh
-./cmake-build-demos/demos/demo_friction
+./cmake-build-demos/demo_friction
 ```
 
 Boxes moved by the engine's own systems (`GravitySystem`, `FrictionSystem`,
@@ -84,7 +87,7 @@ runs the scene for `s` seconds, saves the image and quits.
 ## demo_spring
 
 ```sh
-./cmake-build-demos/demos/demo_spring
+./cmake-build-demos/demo_spring
 ```
 
 Bodies on springs moved by the engine's own systems (`GravitySystem`,
@@ -113,14 +116,16 @@ runs the scene for `s` seconds, saves the image and quits.
 ## demo_showcase
 
 ```sh
-./cmake-build-demos/demos/demo_showcase
+./cmake-build-demos/demo_showcase
 ```
 
 Every physics feature of the engine in one level, with a character to walk
 through it. Everything that moves is moved by the engine: the demo calls
-`Physics::install` once and `SystemManager::update(world, Physics::Step)` at a
-fixed 60 Hz. The demo itself only draws (`Collider::worldShape`, the
-`Transform` rotation, the `Contacts` resource for the debug drawing), turns the
+`Physics::install` once, and a `Physics::FixedStep` runs
+`SystemManager::update(world, Physics::Step)` as many times as each frame
+holds, whatever the display's rate. The demo itself only draws (each body at
+`Physics::interpolated`, between its last two steps; `Collider::worldShape`,
+the `Contacts` resource for the debug drawing), turns the
 keyboard into a `CharacterInput`, and builds the level out of components. Two
 small level scripts set velocities: the platform's back and forth, and `T`
 dropping the bodies again.
@@ -135,6 +140,7 @@ dropping the bodies again.
 | 6 Water | A `FluidVolume`: crates, a ball, a triangle, a raft and the character float with m / (area × ρ) of their area under the surface, the raft levels itself, the stone sinks. |
 | 7 Drag | A drop tower: no drag, linear `Drag` (terminal speed m g / c), quadratic in a breeze (sqrt(m g / c)); a fan (`RadialField`) holding two balls up in a tube hung high enough to walk under. |
 | 8 Gravity | A `GravityAttractor` planet with two moons in orbit (gravityScale 0). |
+| 9 Tiles, CCD | The ground is a `TileMap` of half-metre cells (one entity): a 45° ramp, a plateau and a 26.6° slope, walked and rolled on without catching at the joints. Two cannons fire 0.1 m balls, one at a 0.25 m wall, one down at a shelf of tiles one cell thick. With continuous collision (`ContinuousCollisionSystem`) none goes through; turned off in the panel (`CollisionSettings::continuousFraction` at infinity), the panel counts those that do, next to the share expected, 1 − (e/2 + r) / (v dt), at the speed of the slider. |
 
 | Control | Action |
 | --- | --- |
@@ -145,18 +151,20 @@ dropping the bodies again.
 | `E` or middle click | Explosion at the cursor: a `RadialField` that lasts one step |
 | `B` / `O` / `H` | Drop a crate / a ball / a hexagon at the cursor |
 | `T` | Drop the balls of zone 2 and the tower of zone 7 again |
-| `1`-`8`, `F1`, `P`, `N`, `R`, wheel | Zones, debug drawing (contacts, velocities, ground normal), pause, one step, reset, zoom |
+| `1`-`9`, `F1`, `P`, `N`, `R`, wheel | Zones, debug drawing (contacts, velocities, ground normal), pause, one step, reset, zoom |
 
 The panel shows the character's state and tuning, gravity and resting speed,
 the time per step, and each zone's measurements next to the theory.
 
 `--selftest` runs the level without a window and checks those measurements,
-the character (speed, jump height, ice, steady push, platform, rope) and the
-interactions (grapple, grab, explosion); it exits with 1 when one fails. Two
+the character (speed, jump height, ice, steady push, platform, rope, the tile
+ramp and slope), the interactions (grapple, grab, explosion) and the cannons of
+zone 9 (no shot through with continuous collision; without it, the expected
+share); it exits with 1 when one fails. Two
 limits of the engine as it is are reported as `KNOWN`, not as failures: the
 rope's sag, and a 400 kg crate that creeps (3 cm in 1.5 s) when pushed
 steadily with less than its static friction.
-`--screenshot file.bmp [--zone 1-8] [--seconds s] [--move -1..1]` runs `s`
+`--screenshot file.bmp [--zone 1-9] [--seconds s] [--move -1..1]` runs `s`
 seconds holding `--move`, saves the image and quits.
 
 ## demo_playground
@@ -164,7 +172,7 @@ seconds holding `--move`, saves the image and quits.
 Built only on the branch with the earlier `Engine/Physics` API it uses.
 
 ```sh
-./cmake-build-demos/demos/demo_playground
+./cmake-build-demos/demo_playground
 ```
 
 A platformer character in a level that uses every physics feature of the

@@ -40,4 +40,6 @@ imgui.ini
 imgui-demo.ini
 shortcuts.ini
 logs/
-docs/
+
+# Benchmarks
+benchmarks/PROGRESS.md

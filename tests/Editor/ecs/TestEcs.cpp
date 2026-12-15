@@ -5,6 +5,8 @@
 #include "ecs/EcsBackend/EcsBackend.hpp"
 #include "ecs/EcsScene/EcsScene.hpp"
 #include "ecs/EcsSimulation/EcsSimulation.hpp"
+
+#include "Engine/Resource/Physics/RenderInterpolation.hpp"
 #include "TestComponents.hpp"
 
 #include "ECS/ECS.hpp"
@@ -273,6 +275,21 @@ public:
 
 void run_ecs_simulation_tests()
 {
+    "the display's place between two steps reaches the world; 1 before the first step and after Stop"_test = [] {
+        ECS::Registry world;
+        ECS::SystemManager systems;
+        EcsSimulation simulation(world, systems);
+        using Engine::Resource::RenderInterpolation;
+
+        simulation.begin();
+        expect(world.getResource<RenderInterpolation>().alpha == 1.f);
+        simulation.update(1.0 / 60.0);
+        simulation.interpolate(0.25);
+        expect(world.getResource<RenderInterpolation>().alpha == 0.25f);
+        simulation.end();
+        expect(world.getResource<RenderInterpolation>().alpha == 1.f) << "the edited level, drawn where it is";
+    };
+
     "Stop puts the world back as it was on Play"_test = [] {
         ECS::Registry world;
         ECS::SystemManager systems;

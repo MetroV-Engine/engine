@@ -33,12 +33,13 @@ ECS::Entity spawn(ECS::Registry& world, V position, Collider::Shape shape, float
 }
 
 void test_install() {
-    "install registers the ten physics systems, once each"_test = [] {
+    "install registers the twelve physics systems, once each"_test = [] {
         ECS::Registry world;
         ECS::SystemManager systems;
         Physics::install(world, systems);
 
-        expect(systems.size() == 10_u);
+        expect(systems.size() == 12_u);
+        expect(systems.getSystem<System::InterpolationSystem>() != nullptr);
         expect(systems.getSystem<System::GravitySystem>() != nullptr);
         expect(systems.getSystem<System::SpringSystem>() != nullptr);
         expect(systems.getSystem<System::RadialFieldSystem>() != nullptr);
@@ -47,6 +48,7 @@ void test_install() {
         expect(systems.getSystem<System::CharacterControllerSystem>() != nullptr);
         expect(systems.getSystem<System::FrictionSystem>() != nullptr);
         expect(systems.getSystem<System::IntegrationSystem>() != nullptr);
+        expect(systems.getSystem<System::ContinuousCollisionSystem>() != nullptr);
         expect(systems.getSystem<System::CollisionSystem>() != nullptr);
         expect(systems.getSystem<System::CollisionResponseSystem>() != nullptr);
         expect(world.hasResource<Resource::GravitySettings>());

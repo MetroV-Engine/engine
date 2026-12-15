@@ -21,6 +21,7 @@ void run_collision_sweep_tests();
 void run_collision_polygon_tests();
 void run_collision_manifold_tests();
 void run_collider_tests();
+void run_tile_map_tests();
 void run_component_reflection_tests();
 void run_gravity_system_tests();
 void run_friction_system_tests();
@@ -33,6 +34,8 @@ void run_collision_system_tests();
 void run_collision_response_system_tests();
 void run_character_controller_system_tests();
 void run_physics_tests();
+void run_fixed_step_tests();
+void run_continuous_collision_tests();
 
 int main()
 {
@@ -59,6 +62,7 @@ int main()
     run_collision_polygon_tests();
     run_collision_manifold_tests();
     run_collider_tests();
+    run_tile_map_tests();
     run_component_reflection_tests();
     run_gravity_system_tests();
     run_friction_system_tests();
@@ -71,4 +75,6 @@ int main()
     run_collision_response_system_tests();
     run_character_controller_system_tests();
     run_physics_tests();
+    run_fixed_step_tests();
+    run_continuous_collision_tests();
 }

@@ -5,7 +5,10 @@
  * @brief The collision shape of an entity, whatever its form, and its material.
  */
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <type_traits>
 #include <variant>
@@ -238,6 +241,51 @@ namespace Engine::Component {
                     }
                 },
                 worldShape(transform));
+        }
+
+        /**
+         * @brief Radius of the largest circle around the shape's middle
+         *        (coreCenter()) that fits inside it, in m: a circle's radius,
+         *        a box's smaller half size, a polygon's smallest distance
+         *        from its vertex average to an edge.
+         *
+         * How far the shape can sink into something before its middle
+         * reaches it: ContinuousCollisionSystem sweeps a body moving a
+         * share of it in one step.
+         */
+        [[nodiscard]] float innerRadius() const noexcept {
+            return std::visit(
+                [](const auto& form) -> float {
+                    using Form = std::decay_t<decltype(form)>;
+                    if constexpr (std::is_same_v<Form, Box>) {
+                        return std::min(form.halfSize.x, form.halfSize.y);
+                    } else if constexpr (std::is_same_v<Form, Circle>) {
+                        return form.radius;
+                    } else {
+                        const Shapes::Polygon& points = form.points;
+                        const Math::Vector2f middle = points.center();
+                        float inner = std::numeric_limits<float>::infinity();
+                        for (std::size_t i = 0; i < points.count; ++i) {
+                            inner = std::min(inner, points.normal(i).dot(points.vertex(i) - middle));
+                        }
+                        return points.count > 0 ? std::max(0.f, inner) : 0.f;
+                    }
+                },
+                shape);
+        }
+
+        /**
+         * @brief The shape's middle in the world, in m: the center of a box
+         *        or a circle, the vertex average of a polygon (inside it,
+         *        since it is convex). The center of innerRadius()'s circle.
+         */
+        [[nodiscard]] Math::Vector2f coreCenter(const Transform& transform) const noexcept {
+            const Math::Vector2f middle = center(transform);
+            if (const Polygon* polygon = std::get_if<Polygon>(&shape)) {
+                const Math::Vector2f own = polygon->points.center();
+                return middle + (transform.rotation == 0.f ? own : own.rotated(transform.rotation));
+            }
+            return middle;
         }
     };
 

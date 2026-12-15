@@ -226,6 +226,42 @@ void test_sweep() {
         expect(near(into->fraction, 0.f, Tolerance));
         expect(near(into->normal, Vector2f(-0.6f, -0.8f), Tolerance));
     };
+
+    "a circle in contact with a long turned plank, moving in, hits it at 0 or overlaps it, never across it"_test = [] {
+        // The plank's vertices are up to 100 m away: the pieces of the grown plank are rounded
+        // by up to 1e-5 m, and the circle may start a hair inside its top face's piece, which
+        // its ray then ignores. It used to go on through the plank and hit its far face.
+        int across = 0, atZero = 0;
+        for (int turnStep = 0; turnStep < 20; ++turnStep) {
+            const float turn = -0.78f + 0.078f * static_cast<float>(turnStep) + 0.0013f;
+            const Vector2f along(std::cos(turn), std::sin(turn));
+            const Vector2f normal(-std::sin(turn), std::cos(turn));
+            for (int radiusStep = 0; radiusStep < 10; ++radiusStep) {
+                const float radius = 0.02f + 0.031f * static_cast<float>(radiusStep);
+                for (const float half : {3.f, 30.f, 70.f, 100.f}) {
+                    const Polygon plank{-along * half - normal * 0.125f, along * half - normal * 0.125f,
+                                        along * half + normal * 0.125f, -along * half + normal * 0.125f};
+                    for (int slideStep = 0; slideStep < 10; ++slideStep) {
+                        // Over the face, and still over it after the motion (0.6 m).
+                        const float slide = (half - 1.f) * (-0.9f + 0.2f * static_cast<float>(slideStep)) + 0.037f * static_cast<float>(radiusStep);
+                        const Circle circle{normal * (0.125f + radius) + along * slide, radius};
+                        const Vector2f delta = (-normal).rotated(-1.1f + 0.24f * static_cast<float>(slideStep)) * 0.6f;
+                        const std::optional<Hit> hit = sweep(circle, delta, plank);
+                        if (!hit) {
+                            continue;  // a hair inside: overlapping
+                        }
+                        if (hit->fraction * delta.length() > 1e-4f || hit->normal.dot(normal) < 0.999f) {
+                            ++across;
+                        } else {
+                            ++atZero;
+                        }
+                    }
+                }
+            }
+        }
+        expect(across == 0_i);
+        expect(atZero > 100_i);
+    };
 }
 
 /** @brief The separation property of a sweep normal: what moves is in front of it, what stays behind. */
