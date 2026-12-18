@@ -24,6 +24,26 @@ int Engine::step(double dt)
     return 0;
 }
 
+int Engine::render()
+{
+    if (!_initialized)
+        return 1;
+    Scene* top = _scenes.top();
+    if (!top || !_services.has<RenderService>())
+        return 0;
+    RenderService& render = _services.get<RenderService>();
+    gfx::IRenderer& renderer = render.renderer();
+    renderer.beginFrame(render.clearColor());
+    try {
+        top->draw(render);
+    } catch (...) {
+        renderer.endFrame();   // the frame is closed before the exception goes on
+        throw;
+    }
+    renderer.endFrame();
+    return 0;
+}
+
 int Engine::run()
 {
     if (!_initialized)
@@ -42,6 +62,7 @@ int Engine::run()
             dt = std::min(dt, _maxFrameTime);
 
         step(dt);
+        render();
 
         // Frame rate cap: sleep until the next frame is due. A late frame
         // starts the schedule again from now instead of being caught up.

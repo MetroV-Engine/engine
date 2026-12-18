@@ -1,7 +1,8 @@
 /*
     Created on: 11/17/26
-    Filename: TextureCache.hpp
-    Description: Sprite sheets by asset name, loaded on first use, owned until the cache dies.
+    Filename: WorldDraw.hpp
+    Description: Draws every visible entity of the world through the RenderService.
+
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -13,29 +14,23 @@
 
 #pragma once
 
-#include "Renderer/IRenderer.hpp"
+#include "Engine/Rendering/DrawSystemCatalog.hpp"
+#include "Engine/Rendering/IDrawSystem.hpp"
+
+#include "ECS/ECS.hpp"
 
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 
-// A world resource is not used: the cache holds textures on a renderer and must die before it.
-class TextureCache
+namespace playground {
+
+// The gradient sky, then the shapes and sprites layer by layer, then the HUD text (left out without a font).
+class WorldDraw final : public IDrawSystem
 {
 public:
-    // assetDirectory ends with a separator; names are appended to it.
-    TextureCache(gfx::IRenderer &renderer, std::string assetDirectory);
-    ~TextureCache();
-
-    TextureCache(const TextureCache &) = delete;
-    TextureCache &operator=(const TextureCache &) = delete;
-
-    // Invalid for an empty name or a sheet that cannot be loaded (logged once per name).
-    gfx::TextureHandle get(const std::string &name);
-
-private:
-    gfx::IRenderer &_renderer;
-    std::string _directory;
-    std::unordered_map<std::string, gfx::TextureHandle> _textures;
-    std::unordered_set<std::string> _failed;
+    void draw(ECS::Registry &world, RenderService &render) override;
+    std::string name() const override { return "playground::WorldDraw"; }
 };
+
+}
+
+E_DRAW_SYSTEM(playground::WorldDraw)

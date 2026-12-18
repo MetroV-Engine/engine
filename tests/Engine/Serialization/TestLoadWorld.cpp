@@ -35,6 +35,12 @@ namespace {
         return R"({"format":"metrov.world","version":1,"systems":)" + systems + R"(,"entities":)" + entities + "}";
     }
 
+    // A world text with a "drawSystems" block (written as given, any JSON).
+    std::string drawText(const std::string& drawSystems, const std::string& entities = "[]") {
+        return R"({"format":"metrov.world","version":1,"drawSystems":)" + drawSystems + R"(,"entities":)" + entities +
+               "}";
+    }
+
     // A text that must be refused, and leave the world as it was.
     void expectRefused(const std::string& text, const std::string& errorPart = "") {
         ECS::Registry world;
@@ -436,5 +442,83 @@ void run_load_world_tests() {
         expect(report.warnings.size() == std::size_t{4});
         expect(hasWarning(report, "systems[1]"));
         expect(hasWarning(report, "systems[2]"));
+    };
+
+    // ---- SceneInfo: the "drawSystems" block
+
+    "load gives the draw systems of the text, in order"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        expect(load(world, drawText(R"(["Background","Sprites","Hud"])"), &report, &scene));
+        expect(report.ok());
+        expect(scene.drawSystems == std::vector<std::string>{"Background", "Sprites", "Hud"});
+        expect(scene.systems.empty());
+    };
+
+    "load reads the systems and the draw systems of one text"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        const std::string text =
+            R"({"format":"metrov.world","version":1,"systems":["Move"],"drawSystems":["Sprites"],"entities":[]})";
+        expect(load(world, text, nullptr, &scene));
+        expect(scene.systems == std::vector<std::string>{"Move"});
+        expect(scene.drawSystems == std::vector<std::string>{"Sprites"});
+    };
+
+    "load gives no draw systems for a text without a drawSystems block"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Stale"};   // replaced, not appended to
+        expect(load(world, sceneText(R"(["Movement"])"), nullptr, &scene));
+        expect(scene.drawSystems.empty());
+    };
+
+    "load gives an empty list for an empty drawSystems block"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        expect(load(world, drawText("[]"), nullptr, &scene));
+        expect(scene.drawSystems.empty());
+    };
+
+    "load keeps duplicated draw system names"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        expect(load(world, drawText(R"(["Twin","Twin"])"), nullptr, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Twin", "Twin"});
+    };
+
+    "a drawSystems block that is not an array is refused"_test = [] {
+        expectRefused(drawText(R"("Sprites")", "[" + entity(A) + "]"), "'drawSystems' must be an array of draw system names");
+        expectRefused(drawText(R"({"Sprites":true})"), "'drawSystems' must be an array");
+        expectRefused(drawText("null"), "'drawSystems' must be an array");
+    };
+
+    "a bad systems block and a bad drawSystems block are both reported"_test = [] {
+        ECS::Registry world;
+        Report report;
+        const std::string text = R"({"format":"metrov.world","version":1,"systems":1,"drawSystems":2,"entities":[]})";
+        expect(!load(world, text, &report));
+        expect(hasError(report, "'systems' must be an array"));
+        expect(hasError(report, "'drawSystems' must be an array"));
+    };
+
+    "a refused text leaves the draw systems of the SceneInfo untouched"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Before"};
+        expect(!load(world, drawText(R"(["Sprites"])", R"([{"id":"not an id"}])"), nullptr, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Before"});
+    };
+
+    "a draw system name that is not a non-empty string is skipped with a warning"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        expect(load(world, drawText(R"(["Background", 3, "", null, {"a":1}, "Sprites"])"), &report, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Background", "Sprites"});
+        expect(report.warnings.size() == std::size_t{4});
+        expect(hasWarning(report, "drawSystems[1]: a draw system name must be a non-empty string"));
+        expect(hasWarning(report, "drawSystems[2]"));
     };
 }

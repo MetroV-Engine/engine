@@ -15,20 +15,22 @@
  * @brief A scene built from a scene file: its entities and its systems are
  *        data (made in the editor), not C++ code.
  *
- * The file describes what the scene holds: its entities, and the names of
- * its systems (the "systems" block), in order. The code defines which systems
- * exist (ECS::SystemCatalog, E_SYSTEM).
+ * The file describes what the scene holds: its entities, the names of its
+ * systems (the "systems" block) and of its draw systems (the "drawSystems"
+ * block), in order. The code defines which ones exist (ECS::SystemCatalog,
+ * E_SYSTEM; DrawSystemCatalog, E_DRAW_SYSTEM).
  *
  * Built in two steps:
  * 1. fromText() / fromFile() load the entities. A text that cannot be loaded
  *    gives no scene (nullptr), so SceneManager::push(id) pushes nothing.
- * 2. onEnter() creates the systems of the file, in order, then runs the
- *    optional setup of the code. It is called by the SceneManager after the
+ * 2. onEnter() creates the systems of the file, in order, then its draw
+ *    pass (drawPass()), then runs the optional setup of the code. It is called by the SceneManager after the
  *    Engine injected its services, so a system's init() sees both the
  *    entities and the services.
  *
- * Loading is tolerant, like the serialization: an unknown system, or one
- * that cannot be created, is a warning and the scene goes on without it.
+ * Loading is tolerant, like the serialization: an unknown system or draw
+ * system, or one that cannot be created, is a warning and the scene goes on
+ * without it.
  * An exception from a system (constructor or init()) or from the setup is
  * an error, and never leaves onEnter(): the scene is already on the stack
  * when it is called, so push() must not throw. The other systems are still
@@ -73,7 +75,7 @@ class DataScene : public Scene {
                                                    serial::Report* report = nullptr);
 
         /**
-         * @brief Creates the file's systems, then runs the setup. Done once,
+         * @brief Creates the file's systems and draw pass, then runs the setup. Done once,
          *        even if called again. Never throws for a system or the
          *        setup: their exceptions are errors in loadReport().
          */
@@ -110,11 +112,25 @@ class DataScene : public Scene {
         void setSystems(std::vector<std::string> systems, serial::Report* report = nullptr);
 
         /**
-         * @brief Writes the scene to a scene file: its entities, and the
-         *        systems of its info() (the "systems" block).
+         * @brief Replaces the draw systems of the data, like setSystems():
+         *        what save() writes ("drawSystems"), and what the next load
+         *        creates.
          *
-         * Only the systems that came from the data are written, not the ones
-         * the code added (setup, onEnter of a subclass): those are added again
+         * Called before onEnter(), it changes the draw pass onEnter() builds.
+         * Called after, it does not touch the draw pass already built. An
+         * empty name is skipped with a warning; unknown names are kept.
+         * @param report Receives the warnings (may be null).
+         */
+        void setDrawSystems(std::vector<std::string> drawSystems, serial::Report* report = nullptr);
+
+        /**
+         * @brief Writes the scene to a scene file: its entities, and the
+         *        systems and draw systems of its info() (the "systems" and
+         *        "drawSystems" blocks).
+         *
+         * Only the systems and draw systems that came from the data are
+         * written, not the ones the code added (setup, onEnter of a
+         * subclass): those are added again
          * by the code on every load, so writing them would create them twice.
          * Entities without a Uuid get one (SaveOptions::assignMissingUuids),
          * so that saving twice writes the same ids.
@@ -124,7 +140,7 @@ class DataScene : public Scene {
          */
         bool save(const std::filesystem::path& file, serial::Report* report = nullptr);
 
-        /** @brief What the file holds besides its entities (the names of its systems). */
+        /** @brief What the file holds besides its entities (the names of its systems and draw systems). */
         const serial::SceneInfo& info() const { return _info; }
 
         /**
@@ -147,6 +163,7 @@ class DataScene : public Scene {
         static std::unique_ptr<DataScene> build(std::string name, const Loader& load, serial::Report* report);
 
         void createSystems();
+        void createDrawPass();
         void warn(std::string message);    // records and prints a warning
         void error(std::string message);   // records and prints an error (nothing stops)
 

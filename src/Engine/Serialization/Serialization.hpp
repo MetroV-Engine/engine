@@ -65,6 +65,13 @@ namespace serial {
          *        ECS::SystemCatalog; this module only stores them.
          */
         std::vector<std::string> systems;
+
+        /**
+         * @brief Names of the draw systems that draw the scene (the
+         *        "drawSystems" block), in call order. Names are the ones of
+         *        the DrawSystemCatalog; this module only stores them.
+         */
+        std::vector<std::string> drawSystems;
     };
 
     // --- A whole world ------------------------------------------------------
@@ -79,8 +86,8 @@ namespace serial {
      * their target, or null when the target is not in this world.
      * Fields that cannot be written (Opaque types, unsupported scalars) are
      * skipped with a warning.
-     * @param scene Written along with the entities ("systems" block, even
-     *        when empty). Null: no "systems" block.
+     * @param scene Written along with the entities ("systems" and
+     *        "drawSystems" blocks, even when empty). Null: neither block.
      * @return The text, or an empty string with an error in the report.
      */
     [[nodiscard]] std::string serialize(ECS::Registry& world, Report* report = nullptr, const SaveOptions& options = {},
@@ -97,14 +104,16 @@ namespace serial {
      * created. References between entities are rebuilt, whatever the order
      * of the entities in the text. Every loaded entity gets its Uuid.
      *
-     * The optional "systems" block must be an array, or it is an error.
-     * An entry that is not a non-empty string is skipped with a warning.
+     * The optional "systems" and "drawSystems" blocks must be arrays, or it
+     * is an error. An entry that is not a non-empty string is skipped with a
+     * warning.
      *
      * Must not be called inside ECS::Registry::runDeferred (the Registry does not
      * let this module detect it).
      * @param scene Receives what the text holds besides the entities: its
-     *        systems are replaced by the text's list (empty when the text has
-     *        no "systems" block). Left untouched when the call fails. May be null.
+     *        systems and draw systems are replaced by the text's lists (empty
+     *        when the text has no such block). Left untouched when the call
+     *        fails. May be null.
      * @return false when this call adds an error (the world is left unchanged).
      */
     bool load(ECS::Registry& world, std::string_view text, Report* report = nullptr, SceneInfo* scene = nullptr);

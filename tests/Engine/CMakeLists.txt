@@ -9,3 +9,5 @@ find_package(nlohmann_json CONFIG REQUIRED)
 target_link_libraries(tests_engine PRIVATE engine_core nlohmann_json::nlohmann_json Boost::ut)
 target_compile_definitions(tests_engine PRIVATE ENGINE_TESTING)
 add_test(NAME tests_engine COMMAND tests_engine)
+# Fixtures of the rendering tests (a PNG, a font) are read from the source tree.
+target_compile_definitions(tests_engine PRIVATE ENGINE_TEST_ASSETS_DIR="${PROJECT_SOURCE_DIR}/apps/playground/assets")

@@ -1,5 +1,6 @@
 # The playground game: renderer-wrapper's level and bull, built from ECS
-# components and systems, and drawn through gfx::IRenderer.
+# components and systems, and drawn by the engine's draw systems
+# (E_DRAW_SYSTEM) through gfx::IRenderer.
 #  - playground_game: the game itself (components, systems, rendering, level),
 #    with no editor, no ImGui and no SDL;
 #  - playground: the executable opening the editor on the game's world (GUI only).
@@ -12,7 +13,7 @@ file(GLOB_RECURSE PLAYGROUND_GAME_SOURCES CONFIGURE_DEPENDS
 
 add_library(playground_game STATIC ${PLAYGROUND_GAME_SOURCES})
 target_include_directories(playground_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(playground_game PUBLIC engine_ecs engine_render)
+target_link_libraries(playground_game PUBLIC engine_core)
 
 function(playground_warnings target)
   if(MSVC)

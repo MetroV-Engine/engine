@@ -11,8 +11,9 @@ option(ENGINE_BUILD_TESTS      "Build unit tests"                               
 option(ENGINE_BUILD_BENCHMARKS "Build benchmarks (use a Release build)"           OFF)
 option(ENGINE_ENABLE_COVERAGE  "Enable code coverage"                             OFF)
 
-if(ENGINE_RENDERER_BGFX AND NOT ENGINE_BUILD_RENDERER)
-  message(FATAL_ERROR "ENGINE_RENDERER_BGFX requires ENGINE_BUILD_RENDERER=ON")
+# engine_core draws its scenes through the renderer (Engine/Rendering/).
+if(NOT ENGINE_BUILD_RENDERER)
+  message(FATAL_ERROR "The engine needs the renderer: ENGINE_BUILD_RENDERER must be ON")
 endif()
 
 include(cmake/Vcpkg.cmake) # before project(): vcpkg reads its settings there

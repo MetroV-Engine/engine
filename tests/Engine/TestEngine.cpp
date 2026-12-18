@@ -10,6 +10,8 @@
 
 #include "Engine/Engine.hpp"
 #include "Support/RecordingScene.hpp"
+#include "Support/SpyRenderer.hpp"
+#include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
 
@@ -660,5 +662,243 @@ void run_engine_tests() {
             log.clear();
         }
         expect(log == Log{"A:onExit"});
+    };
+
+    // ---- render
+
+    "render before init returns 1 and draws nothing"_test = [] {
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.addService<RenderService>(renderer, "");
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        scene->drawPass().add("drawtest::First");
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.render() == 1);
+        expect(renderer.beginFrames == 0);
+        expect(renderer.null().recorded().empty());
+        engine.shutdown();
+    };
+
+    "render without a RenderService returns 0 and does nothing"_test = [] {
+        drawtest::DrawLog::clear();
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        scene->drawPass().add("drawtest::First");
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.render() == 0);
+        expect(drawtest::DrawLog::calls.empty());
+    };
+
+    "render without a scene returns 0 and does not touch the renderer"_test = [] {
+        SpyRenderer renderer;
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+
+        expect(engine.render() == 0);
+        expect(renderer.beginFrames == 0);
+        expect(renderer.endFrames == 0);
+        engine.shutdown();
+    };
+
+    "render frames once: beginFrame with the clear colour, the draw systems, endFrame"_test = [] {
+        drawtest::DrawLog::clear();
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        RenderService& render = engine.addService<RenderService>(renderer, "");
+        render.setClearColor(gfx::Color{1, 2, 3, 255});
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        scene->drawPass().add("drawtest::First");
+        scene->drawPass().add("drawtest::Second");
+        ECS::Registry* world = &scene->registry();
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.render() == 0);
+
+        expect(renderer.beginFrames == 1);
+        expect(renderer.endFrames == 1);
+        expect(!renderer.inFrame);
+        expect(renderer.null().lastClear().r == 1_u);
+        expect(renderer.null().lastClear().b == 3_u);
+        expect(drawtest::DrawLog::calls == Log{"drawtest::First", "drawtest::Second"});
+        expect(drawtest::DrawLog::worlds == std::vector<ECS::Registry*>{world, world});
+        expect(drawtest::DrawLog::services == std::vector<RenderService*>{&render, &render});
+        engine.shutdown();
+    };
+
+    "render frames once per call"_test = [] {
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+
+        engine.render();
+        engine.render();
+        engine.render();
+
+        expect(renderer.beginFrames == 3);
+        expect(renderer.endFrames == 3);
+        engine.shutdown();
+    };
+
+    "render draws only the scene on top of the stack"_test = [] {
+        drawtest::DrawLog::clear();
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        auto below = std::make_unique<RecordingScene>("Below", log);
+        below->drawPass().add("drawtest::First");
+        auto top = std::make_unique<RecordingScene>("Top", log);
+        top->drawPass().add("drawtest::Second");
+        engine.scenes().push(std::move(below));
+        engine.scenes().push(std::move(top));
+
+        engine.render();
+
+        expect(drawtest::DrawLog::calls == Log{"drawtest::Second"});
+        engine.shutdown();
+    };
+
+    "render never updates the scenes"_test = [] {
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        engine.scenes().push(std::move(scene));
+
+        engine.render();
+
+        expect(a->updates == 0);
+        engine.shutdown();
+    };
+
+    "render ends the frame before letting a draw system's exception through"_test = [] {
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        scene->drawPass().add("drawtest::Throwing");
+        engine.scenes().push(std::move(scene));
+
+        expect(throws<std::runtime_error>([&engine] { engine.render(); }));
+        expect(renderer.beginFrames == 1);
+        expect(renderer.endFrames == 1);
+        expect(!renderer.inFrame);
+        engine.shutdown();
+    };
+
+    "render after shutdown returns 1"_test = [] {
+        SpyRenderer renderer;
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        engine.shutdown();
+        expect(engine.render() == 1);
+        expect(renderer.beginFrames == 0);
+    };
+
+    "the host may override the camera between render's draw and endFrame: a draw system sets it"_test = [] {
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        scene->drawPass().add("drawtest::CameraSetter");
+        engine.scenes().push(std::move(scene));
+
+        engine.render();
+
+        expect(renderer.null().camera().center.y == 20.0f);
+        expect(renderer.null().camera().zoom == 3.0f);
+        engine.shutdown();
+    };
+
+    // ---- step and run with a RenderService
+
+    "step never draws"_test = [] {
+        drawtest::DrawLog::clear();
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        scene->drawPass().add("drawtest::First");
+        engine.scenes().push(std::move(scene));
+
+        engine.step(0.016);
+        engine.step(0.016);
+
+        expect(renderer.beginFrames == 0);
+        expect(drawtest::DrawLog::calls.empty());
+        engine.shutdown();
+    };
+
+    "run renders every frame after its update"_test = [] {
+        drawtest::DrawLog::clear();
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.addService<RenderService>(renderer, "");
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        scene->drawPass().add("drawtest::First");
+        // Stops after the third update: that frame is still rendered.
+        scene->onUpdate = [&engine, a](double) {
+            if (a->updates == 3)
+                engine.stop();
+        };
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.run() == 0);
+
+        expect(renderer.beginFrames == 3);
+        expect(renderer.endFrames == 3);
+        expect(drawtest::DrawLog::calls.size() == 3_u);
+        engine.shutdown();
+    };
+
+    "run does not render a frame whose update emptied the stack"_test = [] {
+        SpyRenderer renderer;
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.addService<RenderService>(renderer, "");
+        engine.scenes().push(endsAfter(2, engine, log));
+
+        expect(engine.run() == 0);
+
+        expect(renderer.beginFrames == 1);   // frame 1 drawn; frame 2 popped the last scene
+        engine.shutdown();
+    };
+
+    "run without a RenderService keeps running headless"_test = [] {
+        Log log;   // before the engine: its scenes write to it until they are destroyed
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.scenes().push(endsAfter(3, engine, log));
+        expect(engine.run() == 0);
+        expect(engine.scenes().empty());
     };
 }

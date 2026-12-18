@@ -1,7 +1,8 @@
 /*
-    Created on: 11/17/26
-    Filename: RenderSystem.hpp
-    Description: Draws every visible entity of the world through IRenderer.
+    Created on: 12/18/26
+    Filename: CameraDraw.cpp
+    Description: Points the renderer's camera at the game's Camera entity.
+
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -11,24 +12,26 @@
     ╚═╝     ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝   ╚═══╝
 */
 
-#pragma once
+#include "CameraDraw.hpp"
 
-#include "Renderer/RendererTypes.hpp"
+#include "Components/Camera.hpp"
+#include "Components/Transform.hpp"
 
-#include "ECS/ECS.hpp"
+#include "Engine/Rendering/RenderService.hpp"
 
-class TextureCache;
+namespace playground {
 
-namespace gfx {
-class Font;
-class IRenderer;
+std::optional<gfx::Camera2D> findCamera(ECS::Registry &world)
+{
+    for (auto [entity, transform, camera] : world.view<Transform, Camera>())
+        return gfx::Camera2D{gfx::Vec2{transform.position.x, transform.position.y}, camera.zoom};
+    return std::nullopt;
 }
 
-// Not an ECS::ISystem: the editor runs systems only during Play, the level must also show while editing.
-namespace RenderSystem {
-
-// Between beginFrame() and endFrame(), after setCamera(); viewport is the target size in pixels.
-// A null font leaves out the HUD text.
-void draw(ECS::Registry &world, gfx::IRenderer &renderer, TextureCache &textures, const gfx::Font *font, gfx::Vec2 viewport);
+void CameraDraw::draw(ECS::Registry &world, RenderService &render)
+{
+    if (const std::optional<gfx::Camera2D> camera = findCamera(world))
+        render.renderer().setCamera(*camera);
+}
 
 }

@@ -13,7 +13,8 @@
 
 #pragma once
 
-#include "Rendering/TextureCache/TextureCache.hpp"
+#include "Engine/Rendering/DrawPass.hpp"
+#include "Engine/Rendering/RenderService.hpp"
 
 #include "Renderer/IOffscreenRenderer.hpp"
 
@@ -26,17 +27,14 @@
 #include <cstdint>
 #include <functional>
 
-namespace gfx {
-class Font;
-}
-
 // Called by the Viewport each editor frame, inside its window: Stopped shows a free view camera
 // (WASD/arrows pan, wheel zooms, while hovered); Playing and Paused show the game's Camera entity.
+// The world is drawn by a DrawPass of the game's draw systems, then the free camera overrides theirs.
 class GameView
 {
 public:
-    // Everything passed in must outlive the view.
-    GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, TextureCache &textures, const gfx::Font *font,
+    // Everything passed in must outlive the view; render draws on renderer.
+    GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, RenderService &render,
         std::function<PlayState()> playState);
 
     // Returns where the world landed in the panel, for the editor's mouse tools.
@@ -45,15 +43,12 @@ public:
 private:
     void feedInput(PlayState state) const;
     void navigate(float deltaSeconds);
-    gfx::Camera2D gameCamera() const;
 
     ECS::Registry &_world;
     gfx::IOffscreenRenderer &_renderer;
-    TextureCache &_textures;
-    const gfx::Font *_font;
+    RenderService &_render;
+    DrawPass _pass;
     std::function<PlayState()> _playState;
     gfx::Camera2D _viewCamera;
     PlayState _lastState = PlayState::Stopped;
-    uint32_t _width = 0;
-    uint32_t _height = 0;
 };

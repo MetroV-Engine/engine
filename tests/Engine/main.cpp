@@ -13,6 +13,10 @@ void run_locale_tests();
 void run_serialize_world_tests();
 void run_load_world_tests();
 void run_file_tests();
+void run_texture_cache_tests();
+void run_render_service_tests();
+void run_draw_system_catalog_tests();
+void run_draw_pass_tests();
 
 int main()
 {
@@ -31,4 +35,8 @@ int main()
     run_serialize_world_tests();
     run_load_world_tests();
     run_file_tests();
+    run_texture_cache_tests();
+    run_render_service_tests();
+    run_draw_system_catalog_tests();
+    run_draw_pass_tests();
 }
