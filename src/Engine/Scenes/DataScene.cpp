@@ -73,6 +73,7 @@ void DataScene::onEnter()
         return;
     _systemsCreated = true;
     createSystems();
+    createDrawPass();
     // Same tolerance as the file's systems: the scene is already on the stack,
     // so an exception here must not leave push().
     if (_setup) {
@@ -100,20 +101,36 @@ void DataScene::reportResult()
     }
 }
 
+namespace {
+    // What setSystems and setDrawSystems share: keeps the non-empty names,
+    // with a warning for each empty one, as "<setter>: <key>[i]: a <what> name...".
+    std::vector<std::string> keepNames(std::vector<std::string> names, const char* setter, const char* key,
+                                       const char* what, serial::Report& report) {
+        std::vector<std::string> kept;
+        kept.reserve(names.size());
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            if (names[i].empty()) {
+                report.warnings.push_back(std::string(setter) + ": " + key + "[" + std::to_string(i) +
+                                          "]: a " + what + " name must be a non-empty string, skipped");
+                continue;
+            }
+            kept.push_back(std::move(names[i]));
+        }
+        return kept;
+    }
+}
+
 void DataScene::setSystems(std::vector<std::string> systems, serial::Report* report)
 {
     serial::Report edited;   // not loadReport(): this is not part of the load
-    std::vector<std::string> kept;
-    kept.reserve(systems.size());
-    for (std::size_t i = 0; i < systems.size(); ++i) {
-        if (systems[i].empty()) {
-            edited.warnings.push_back("setSystems: systems[" + std::to_string(i) +
-                                      "]: a system name must be a non-empty string, skipped");
-            continue;
-        }
-        kept.push_back(std::move(systems[i]));
-    }
-    _info.systems = std::move(kept);
+    _info.systems = keepNames(std::move(systems), "setSystems", "systems", "system", edited);
+    publish(name(), edited, report);
+}
+
+void DataScene::setDrawSystems(std::vector<std::string> drawSystems, serial::Report* report)
+{
+    serial::Report edited;   // not loadReport(): this is not part of the load
+    _info.drawSystems = keepNames(std::move(drawSystems), "setDrawSystems", "drawSystems", "draw system", edited);
     publish(name(), edited, report);
 }
 
@@ -134,6 +151,12 @@ void DataScene::createSystems()
             error("system '" + systemName + "' failed to start: unknown error");
         }
     }
+}
+
+void DataScene::createDrawPass()
+{
+    // The pass warns about the names it cannot create; they go to loadReport().
+    drawPass() = DrawPass(_info.drawSystems, [this](const std::string& message) { warn(message); });
 }
 
 void DataScene::warn(std::string message)

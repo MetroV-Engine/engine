@@ -1,17 +1,23 @@
 # Engine
 
-The runtime library of a game (`engine_core`): the main loop and the scenes.
-No editor, no ImGui. The editor (`engine_editor`) and the executables link it.
+The runtime library of a game (`engine_core`): the main loop, the scenes, and
+how they are drawn through the renderer (`engine_render`). No editor, no
+ImGui, no window. The editor (`engine_editor`) and the executables link it.
 
 | File | Content |
 | --- | --- |
-| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `run()` (calls `step` until `stop()` or no scene is left), `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
-| `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry` and `SystemManager`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks |
+| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (calls `step` then `render` until `stop()` or no scene is left), `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
+| `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry`, `SystemManager` and `DrawPass`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks and `draw()` |
 | `Scenes/DataScene.hpp/.cpp` | `DataScene`: a scene built from a scene file (see below). `addDataScene(registry, id, file, setup)` registers one under an identifier |
 | `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active. `push(id)` builds a scene from its identifier |
 | `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
 | `Game/GameCatalog.hpp` | `GameCatalog` and `E_GAME`: the games in the program, and how each one prepares the Engine (see below) |
 | `Services/Services.hpp` | `Services`: objects owned by the Engine (asset cache, audio...), injected into every scene as `ServiceRef<T>`; read with `getService<T>(registry)` |
+| `Rendering/RenderService.hpp/.cpp` | `RenderService`: the host's `gfx::IRenderer` (referenced, never owned), the texture cache, the default font, the viewport size and the clear colour (see below) |
+| `Rendering/TextureCache.hpp/.cpp` | `TextureCache`: textures by asset name, loaded on first use |
+| `Rendering/IDrawSystem.hpp` | `IDrawSystem`: draws part of a world (`draw(registry, render)`, `name()`) |
+| `Rendering/DrawSystemCatalog.hpp` | `DrawSystemCatalog` and `E_DRAW_SYSTEM`: the draw systems that can be created by name |
+| `Rendering/DrawPass.hpp/.cpp` | `DrawPass`: draw systems created by name, called in order on a registry |
 | `Components/Uuid.hpp` | `Uuid`: persistent identity of an entity, and its reflection (in the header, so that including it registers the type) |
 | `Serialization/` | Saves and loads a world or a reflected value as text: see [Serialization/README.md](Serialization/README.md) |
 
@@ -32,6 +38,76 @@ engine.scenes().push("menu");
 engine.run();                                          // or engine.step(dt) from your own loop
 // in a system: auto& cache = getService<AssetCache>(registry);
 ```
+
+## Rendering
+
+The engine draws its scenes through a `gfx::IRenderer` (`src/Renderer`), but
+**never creates one**, nor a window, nor an SDL or bgfx context: the host
+(the runtime, a test, the editor) creates them and gives the renderer to a
+`RenderService`. bgfx is one per process, and the editor already owns it.
+
+```cpp
+auto renderer = gfx::makeRenderer(gfx::Backend::Null, nullptr, 1280, 720);   // the host creates it
+Engine engine;                                   // after the renderer: destroyed before it
+engine.init();
+RenderService& render = engine.addService<RenderService>(*renderer, "assets/");
+render.resize(1280, 720);                        // the viewport the draw systems read
+render.loadFont("DejaVuSans.ttf", 24.0f);        // optional: font() is null without it
+engine.scenes().push("level1");
+engine.step(dt);                                 // update
+engine.render();                                 // draw the top scene
+```
+
+- **Who owns what.** The host owns the renderer (and the window behind it).
+  The `RenderService` references it, and owns the textures
+  (`textures().get("bull.png")`, loaded once, a missing file logged once) and
+  the font, created on that renderer: **it must be destroyed before the
+  renderer**. `Engine::shutdown()` and the Engine's destructor destroy the
+  services after the scenes; create the renderer before the Engine, or call
+  `shutdown()` before destroying the renderer.
+- **The frame.** `render()` calls `beginFrame(clearColor())`, the `draw()` of
+  the scene on top of the stack (the scenes below are not drawn), then
+  `endFrame()`. `run()` calls it after `step(dt)` every frame; `step()` never
+  draws, so a host with its own loop calls `step(dt)` then `render()`.
+  Without a `RenderService` or without a scene, `render()` does nothing: a
+  headless game keeps working.
+- **Draw systems.** A scene is drawn by its `DrawPass`: `IDrawSystem`s,
+  called in order. They are not `ECS::ISystem`s (the ECS does not know the
+  renderer), and are registered by name like systems:
+
+```cpp
+namespace mygame {
+    class SpriteDraw : public IDrawSystem {
+        public:
+            void draw(ECS::Registry& world, RenderService& render) override {
+                for (auto [entity, transform, sprite] : world.view<Transform, Sprite>())
+                    render.renderer().drawSprite({render.textures().get(sprite.sheet), {}, toRect(transform)});
+            }
+            std::string name() const override { return "mygame::SpriteDraw"; }
+    };
+}
+E_DRAW_SYSTEM(mygame::SpriteDraw)   // registered name == name()
+```
+
+- A scene file lists them in `"drawSystems"`, next to `"systems"`; a
+  `DataScene` builds its pass from it in `onEnter()` (unknown names: a
+  warning, skipped). A C++ scene adds them with `scene.drawPass().add(...)`.
+- **Drawing never changes the world**: a draw system reads components and
+  calls the renderer; game logic stays in the update systems.
+- **Without an Engine.** A `DrawPass` draws any registry: the editor draws
+  its edited document this way while stopped.
+
+```cpp
+DrawPass pass({"mygame::BackgroundDraw", "mygame::SpriteDraw"});
+renderer->beginFrame(render.clearColor());
+pass.draw(registry, render);
+renderer->endFrame();
+```
+
+- **Camera.** The draw systems set it (`renderer().setCamera(...)`, from a
+  camera entity for example). The camera set last before `endFrame()` applies
+  to the frame, so a host may call `setCamera()` again after the pass to
+  override it (the editor's free camera).
 
 ## Frame rate
 
@@ -60,6 +136,7 @@ exist (`E_SYSTEM`, see the ECS README).
 ```json
 { "format": "metrov.world", "version": 1,
   "systems": ["InputSystem", "MovementSystem"],
+  "drawSystems": ["mygame::SpriteDraw"],
   "entities": [ ... ] }
 ```
 
@@ -78,8 +155,8 @@ It is built in two steps:
 1. **Creation** (`DataScene::fromFile` / `fromText`, called by the factory on
    every `push(id)`): the entities are loaded. A file that cannot be loaded
    gives no scene, so `push(id)` returns `false`.
-2. **`onEnter()`**: the file's systems are created in order, then the
-   optional setup runs. The SceneManager calls it after the Engine injected
+2. **`onEnter()`**: the file's systems are created in order, then its draw
+   pass (`"drawSystems"`), then the optional setup runs. The SceneManager calls it after the Engine injected
    its services, so a system's `init()` sees both the entities and the
    services.
 
@@ -104,6 +181,8 @@ addDataScene(registry, "level1", "levels/level1.json", {}, [](const std::string&
 });
 ```
 
+- `scene.setDrawSystems(list)` does the same for the draw systems
+  (`"drawSystems"`).
 - `scene.setSystems(list)` replaces the systems of the data: what `save()`
   writes and the next load creates. The editor adds, removes and reorders a
   scene's systems with it. Called before `onEnter()`, it changes which
@@ -114,9 +193,9 @@ addDataScene(registry, "level1", "levels/level1.json", {}, [](const std::string&
 - `fromText` builds a scene from text in memory: the editor's Play uses it on
   the text of an open scene (`serial::serialize`), so no file is written.
 - `scene.save(file)` writes the scene back: its entities (entities without a
-  `Uuid` get one, so saving twice writes the same file) and the systems of
-  `scene.info()`, the ones that came from the data. Systems added by the code
-  (setup) are not written: the code adds them again on every load, so writing
+  `Uuid` get one, so saving twice writes the same file) and the systems and
+  draw systems of `scene.info()`, the ones that came from the data. Those
+  added by the code (setup) are not written: the code adds them again on every load, so writing
   them would create them twice.
 
 ### Which kind of scene to write

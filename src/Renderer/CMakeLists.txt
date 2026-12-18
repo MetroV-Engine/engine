@@ -2,7 +2,7 @@
 # backend and, with ENGINE_RENDERER_BGFX=ON, its bgfx backend. Built with
 # ENGINE_BUILD_RENDERER=ON (the default); vcpkg then installs the "renderer"
 # feature of the manifest (SDL3, stb). bgfx comes from cmake/Bgfx.cmake.
-# It does NOT depend on the ECS: a RenderSystem in engine_core will bridge the two.
+# It does NOT depend on the ECS: the draw systems of engine_core (Engine/Rendering/) bridge the two.
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 

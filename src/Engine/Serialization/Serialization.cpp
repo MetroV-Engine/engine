@@ -62,25 +62,27 @@ namespace serial {
             const Json* components = nullptr;   // null: none
         };
 
-        // Reads the optional "systems" block. Not an array: an error. An entry
-        // that is not a non-empty string: skipped with a warning.
-        bool readSystems(const Json& doc, std::vector<std::string>& systems, Report& report) {
-            if (!doc.contains("systems")) {
+        // Reads an optional block of names ("systems", "drawSystems"). Not an
+        // array: an error. An entry that is not a non-empty string: skipped
+        // with a warning. `what` names an entry in the messages ("system").
+        bool readNames(const Json& doc, const char* key, const char* what, std::vector<std::string>& names,
+                       Report& report) {
+            if (!doc.contains(key)) {
                 return true;
             }
-            const Json& block = doc["systems"];
+            const Json& block = doc[key];
             if (!block.is_array()) {
-                report.errors.push_back("'systems' must be an array of system names");
+                report.errors.push_back(std::string("'") + key + "' must be an array of " + what + " names");
                 return false;
             }
             std::size_t position = 0;
             for (const Json& entry : block) {
-                const std::string where = "systems[" + std::to_string(position++) + "]";
+                const std::string where = std::string(key) + "[" + std::to_string(position++) + "]";
                 if (!entry.is_string() || entry.get<std::string>().empty()) {
-                    report.warnings.push_back(where + ": a system name must be a non-empty string, skipped");
+                    report.warnings.push_back(where + ": a " + what + " name must be a non-empty string, skipped");
                     continue;
                 }
-                systems.push_back(entry.get<std::string>());
+                names.push_back(entry.get<std::string>());
             }
             return true;
         }
@@ -88,7 +90,7 @@ namespace serial {
         // Checks the whole text before anything is created. Returns false and
         // reports every problem found.
         bool validate(const Json& doc, std::vector<PendingEntity>& pending, const std::unordered_set<Uuid>& existing,
-                      std::vector<std::string>& systems, Report& report) {
+                      SceneInfo& info, Report& report) {
             if (!doc.is_object() || !doc.contains("format") || doc["format"] != FormatName) {
                 report.errors.push_back(std::string("not a '") + FormatName + "' text");
                 return false;
@@ -108,7 +110,8 @@ namespace serial {
                 return false;
             }
 
-            bool valid = readSystems(doc, systems, report);
+            bool valid = readNames(doc, "systems", "system", info.systems, report);
+            valid = readNames(doc, "drawSystems", "draw system", info.drawSystems, report) && valid;
             std::unordered_set<Uuid> seen;
             std::size_t position = 0;
             for (const Json& item : doc["entities"]) {
@@ -252,6 +255,7 @@ namespace serial {
             doc["version"] = FormatVersion;
             if (scene) {
                 doc["systems"] = scene->systems;   // before the entities: short, read first by a human
+                doc["drawSystems"] = scene->drawSystems;
             }
             doc["entities"] = std::move(entities);
             return doc.dump(2) + "\n";
@@ -281,8 +285,8 @@ namespace serial {
         }
 
         std::vector<PendingEntity> pending;
-        std::vector<std::string> systems;
-        if (!validate(doc, pending, existing, systems, rep)) {
+        SceneInfo info;
+        if (!validate(doc, pending, existing, info, rep)) {
             return false;
         }
 
@@ -328,7 +332,7 @@ namespace serial {
                 return false;
             }
             if (scene) {
-                scene->systems = std::move(systems);
+                *scene = std::move(info);
             }
             return true;
         } catch (const std::exception& error) {

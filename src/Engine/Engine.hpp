@@ -3,6 +3,7 @@
 #include <iostream>
 #include <utility>
 
+#include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
 #include "Engine/Services/Services.hpp"
 
@@ -11,13 +12,17 @@
  *        drives them frame by frame.
  *
  * A game runs the whole loop with run(). A host that has its own loop (the
- * editor) calls step() once per frame instead.
+ * editor) calls step() then render() once per frame instead.
+ *
+ * The engine never creates a renderer, a window or a graphics context: the
+ * host creates its gfx::IRenderer and gives it to a RenderService. Without a
+ * RenderService, nothing is drawn and the game runs headless.
  *
  * Usage:
  * @code
  * Engine engine;
  * engine.init();
- * engine.addService<AssetCache>();
+ * engine.addService<RenderService>(*renderer, "assets/");   // optional
  * engine.scenes().registry().add("menu", [] { return std::make_unique<MenuScene>(); });
  * engine.scenes().push("menu");
  * return engine.run();
@@ -45,7 +50,20 @@ class Engine {
         int step(double dt);
 
         /**
-         * @brief Runs the main loop: calls step() every frame until stop() is
+         * @brief Draws one frame: the scene on top of the stack, through the
+         *        RenderService's renderer.
+         *
+         * beginFrame(clearColor()), the top scene's draw(), endFrame(). The
+         * scenes below the top one are not drawn. Never updates anything.
+         * Without a RenderService or without a scene, does nothing (a
+         * headless game keeps working). An exception of a draw system
+         * propagates, after endFrame().
+         * @return 0 (also when nothing is drawn), 1 if init() was not called.
+         */
+        int render();
+
+        /**
+         * @brief Runs the main loop: calls step() then render() every frame until stop() is
          *        called or no scene is left, then exits the remaining scenes.
          *
          * Each frame's dt is the real time since the previous frame, capped
