@@ -1,0 +1,1231 @@
+{
+  "format": "metrov.world",
+  "version": 1,
+  "systems": [
+    "playground::PlayerSystem",
+    "playground::AnimationSystem",
+    "playground::CameraFollowSystem"
+  ],
+  "drawSystems": [
+    "playground::CameraDraw",
+    "playground::WorldDraw"
+  ],
+  "entities": [
+    {
+      "id": "6c0ee4a1-c732-4c75-a275-7f07a09db15d",
+      "components": {
+        "ECS::Name": {
+          "value": "Sky"
+        },
+        "playground::GradientBackground": {
+          "top": {
+            "r": 0.105882354,
+            "g": 0.16470589,
+            "b": 0.28627452,
+            "a": 1.0
+          },
+          "bottom": {
+            "r": 0.8784314,
+            "g": 0.5411765,
+            "b": 0.36078432,
+            "a": 1.0
+          }
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "fb12ff56-62ac-4c91-8386-a29b5fe8a614",
+      "components": {
+        "ECS::Name": {
+          "value": "Sun glow"
+        },
+        "playground::CircleShape": {
+          "radius": 96.0,
+          "color": {
+            "r": 1.0,
+            "g": 0.78431374,
+            "b": 0.34901962,
+            "a": 0.27450982
+          },
+          "layer": 0,
+          "screenSpace": true,
+          "viewportAnchor": true
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 0.72,
+            "y": 0.32
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "3f28214e-e366-4591-ae83-39379f38cb15",
+      "components": {
+        "ECS::Name": {
+          "value": "Sun"
+        },
+        "playground::CircleShape": {
+          "radius": 56.0,
+          "color": {
+            "r": 1.0,
+            "g": 0.78431374,
+            "b": 0.34901962,
+            "a": 1.0
+          },
+          "layer": 0,
+          "screenSpace": true,
+          "viewportAnchor": true
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 0.72,
+            "y": 0.32
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "4c110d48-5809-4df2-9678-3f29e6134a94",
+      "components": {
+        "ECS::Name": {
+          "value": "Far hills"
+        },
+        "playground::PolygonShape": {
+          "points": [
+            {
+              "x": -2000.0,
+              "y": 290.91608
+            },
+            {
+              "x": -1850.0,
+              "y": 307.472
+            },
+            {
+              "x": -1700.0,
+              "y": 329.6891
+            },
+            {
+              "x": -1550.0,
+              "y": 355.38104
+            },
+            {
+              "x": -1400.0,
+              "y": 382.01956
+            },
+            {
+              "x": -1250.0,
+              "y": 406.98322
+            },
+            {
+              "x": -1100.0,
+              "y": 427.81546
+            },
+            {
+              "x": -950.0,
+              "y": 442.4662
+            },
+            {
+              "x": -800.0,
+              "y": 449.49368
+            },
+            {
+              "x": -650.0,
+              "y": 448.2064
+            },
+            {
+              "x": -500.0,
+              "y": 438.73096
+            },
+            {
+              "x": -350.0,
+              "y": 421.9999
+            },
+            {
+              "x": -200.0,
+              "y": 399.65964
+            },
+            {
+              "x": -50.0,
+              "y": 373.9086
+            },
+            {
+              "x": 100.0,
+              "y": 347.2809
+            },
+            {
+              "x": 250.0,
+              "y": 322.3969
+            },
+            {
+              "x": 400.0,
+              "y": 301.70532
+            },
+            {
+              "x": 550.0,
+              "y": 287.24243
+            },
+            {
+              "x": 700.0,
+              "y": 280.43143
+            },
+            {
+              "x": 850.0,
+              "y": 281.9426
+            },
+            {
+              "x": 1000.0,
+              "y": 291.6272
+            },
+            {
+              "x": 1150.0,
+              "y": 308.53223
+            },
+            {
+              "x": 1300.0,
+              "y": 330.99408
+            },
+            {
+              "x": 1450.0,
+              "y": 356.80237
+            },
+            {
+              "x": 1600.0,
+              "y": 383.41736
+            },
+            {
+              "x": 1750.0,
+              "y": 408.21997
+            },
+            {
+              "x": 1900.0,
+              "y": 428.7694
+            },
+            {
+              "x": 2050.0,
+              "y": 443.04346
+            },
+            {
+              "x": 2200.0,
+              "y": 449.63748
+            },
+            {
+              "x": 2350.0,
+              "y": 447.90256
+            },
+            {
+              "x": 2500.0,
+              "y": 438.00943
+            },
+            {
+              "x": 2650.0,
+              "y": 420.93167
+            },
+            {
+              "x": 2800.0,
+              "y": 398.3498
+            },
+            {
+              "x": 2950.0,
+              "y": 372.48605
+            },
+            {
+              "x": 3100.0,
+              "y": 345.88565
+            },
+            {
+              "x": 3250.0,
+              "y": 321.1662
+            },
+            {
+              "x": 3400.0,
+              "y": 300.76038
+            },
+            {
+              "x": 3550.0,
+              "y": 286.67615
+            },
+            {
+              "x": 3700.0,
+              "y": 280.29956
+            },
+            {
+              "x": 3850.0,
+              "y": 282.25812
+            },
+            {
+              "x": 4000.0,
+              "y": 292.35907
+            },
+            {
+              "x": 4000.0,
+              "y": 620.0
+            },
+            {
+              "x": -2000.0,
+              "y": 620.0
+            }
+          ],
+          "color": {
+            "r": 0.2901961,
+            "g": 0.24705882,
+            "b": 0.36078432,
+            "a": 1.0
+          },
+          "layer": 0
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "9bf7aa2b-055c-406d-aba6-1030b370fae0",
+      "components": {
+        "ECS::Name": {
+          "value": "Near hills"
+        },
+        "playground::PolygonShape": {
+          "points": [
+            {
+              "x": -2000.0,
+              "y": 548.8231
+            },
+            {
+              "x": -1850.0,
+              "y": 549.8345
+            },
+            {
+              "x": -1700.0,
+              "y": 546.4338
+            },
+            {
+              "x": -1550.0,
+              "y": 538.9557
+            },
+            {
+              "x": -1400.0,
+              "y": 528.1361
+            },
+            {
+              "x": -1250.0,
+              "y": 515.0398
+            },
+            {
+              "x": -1100.0,
+              "y": 500.95544
+            },
+            {
+              "x": -950.0,
+              "y": 487.26917
+            },
+            {
+              "x": -800.0,
+              "y": 475.3277
+            },
+            {
+              "x": -650.0,
+              "y": 466.3062
+            },
+            {
+              "x": -500.0,
+              "y": 461.09244
+            },
+            {
+              "x": -350.0,
+              "y": 460.19952
+            },
+            {
+              "x": -200.0,
+              "y": 463.7153
+            },
+            {
+              "x": -50.0,
+              "y": 471.29376
+            },
+            {
+              "x": 100.0,
+              "y": 482.1892
+            },
+            {
+              "x": 250.0,
+              "y": 495.32938
+            },
+            {
+              "x": 400.0,
+              "y": 509.4212
+            },
+            {
+              "x": 550.0,
+              "y": 523.07794
+            },
+            {
+              "x": 700.0,
+              "y": 534.9557
+            },
+            {
+              "x": 850.0,
+              "y": 543.88556
+            },
+            {
+              "x": 1000.0,
+              "y": 548.98883
+            },
+            {
+              "x": 1150.0,
+              "y": 549.7633
+            },
+            {
+              "x": 1300.0,
+              "y": 546.1327
+            },
+            {
+              "x": 1450.0,
+              "y": 538.4544
+            },
+            {
+              "x": 1600.0,
+              "y": 527.4839
+            },
+            {
+              "x": 1750.0,
+              "y": 514.30084
+            },
+            {
+              "x": 1900.0,
+              "y": 500.20248
+            },
+            {
+              "x": 2050.0,
+              "y": 486.57623
+            },
+            {
+              "x": 2200.0,
+              "y": 474.76306
+            },
+            {
+              "x": 2350.0,
+              "y": 465.92538
+            },
+            {
+              "x": 2500.0,
+              "y": 460.93295
+            },
+            {
+              "x": 2650.0,
+              "y": 460.27704
+            },
+            {
+              "x": 2800.0,
+              "y": 464.02216
+            },
+            {
+              "x": 2950.0,
+              "y": 471.7998
+            },
+            {
+              "x": 3100.0,
+              "y": 482.8446
+            },
+            {
+              "x": 3250.0,
+              "y": 496.0697
+            },
+            {
+              "x": 3400.0,
+              "y": 510.17352
+            },
+            {
+              "x": 3550.0,
+              "y": 523.76825
+            },
+            {
+              "x": 3700.0,
+              "y": 535.51605
+            },
+            {
+              "x": 3850.0,
+              "y": 544.26086
+            },
+            {
+              "x": 4000.0,
+              "y": 549.14215
+            },
+            {
+              "x": 4000.0,
+              "y": 620.0
+            },
+            {
+              "x": -2000.0,
+              "y": 620.0
+            }
+          ],
+          "color": {
+            "r": 0.18039216,
+            "g": 0.2,
+            "b": 0.27058825,
+            "a": 1.0
+          },
+          "layer": 0
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "002309b6-5fd3-4f8f-9547-d951bfc33975",
+      "components": {
+        "ECS::Name": {
+          "value": "Ground"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 6000.0,
+            "y": 120.0
+          },
+          "color": {
+            "r": 0.23529412,
+            "g": 0.28235295,
+            "b": 0.22745098,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -2000.0,
+            "y": 600.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "4717039f-7302-4f72-8920-383c090982c3",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 1"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -800.0,
+            "y": 420.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "fad47d16-23e7-4377-9a25-678fe0690937",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 2"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -480.0,
+            "y": 330.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "3bee000b-5e46-4753-83bd-3fd451fc0a60",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 3"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -160.0,
+            "y": 240.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "7038dddc-b60e-4f13-b633-5a259ceed2da",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 4"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 160.0,
+            "y": 150.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "c841cc94-a743-4ddd-b441-105c33506118",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 5"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 480.0,
+            "y": 420.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "9f683354-b836-4ed6-9ddc-439b9cdab3af",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 6"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 800.0,
+            "y": 330.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "30be4d5e-b9a1-46dc-b678-d041260ab6d9",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 7"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 1120.0,
+            "y": 240.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "6fc51ff0-f940-45e4-a89a-4509a478a076",
+      "components": {
+        "ECS::Name": {
+          "value": "Platform 8"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 28.0
+          },
+          "color": {
+            "r": 0.36078432,
+            "g": 0.40784314,
+            "b": 0.5019608,
+            "a": 1.0
+          },
+          "layer": 1,
+          "topEdge": true,
+          "screenSpace": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 1440.0,
+            "y": 150.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "4d9454f9-14f8-4735-953b-997f93f5ac51",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 1.1"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -464.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "391ca7d8-4e1b-4dec-ba33-5765442dde49",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 1.2"
+        },
+        "playground::CircleShape": {
+          "radius": 52.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -420.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "fb27091a-18a1-4a2c-8899-92dba01ad13b",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 1.3"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": -376.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "fc1d3f3b-3164-44a9-8cfb-b2f1bac355a5",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 2.1"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 256.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "4dc790f7-a1d4-45d2-bb18-daa983686128",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 2.2"
+        },
+        "playground::CircleShape": {
+          "radius": 52.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 300.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "af7a7263-1897-45b8-ad35-70f593545a6d",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 2.3"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 344.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "9d01eff2-3e6a-4a99-a2b2-479e41a95885",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 3.1"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 816.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "3196cf36-f998-41f4-92d1-6288d05e8adc",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 3.2"
+        },
+        "playground::CircleShape": {
+          "radius": 52.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 860.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "f3d769a3-5ece-4398-b37a-6f797185f7dc",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 3.3"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 904.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "712750f8-d453-40b8-8d9a-4652f5ce1340",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 4.1"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 1456.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "384dbfd5-63b0-4356-bdd9-15e3084e82e4",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 4.2"
+        },
+        "playground::CircleShape": {
+          "radius": 52.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 1500.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "3c57a0d0-28dd-430e-8211-cfc621fc971a",
+      "components": {
+        "ECS::Name": {
+          "value": "Bush 4.3"
+        },
+        "playground::CircleShape": {
+          "radius": 38.0,
+          "color": {
+            "r": 0.12156863,
+            "g": 0.2,
+            "b": 0.15294118,
+            "a": 1.0
+          },
+          "layer": 2,
+          "screenSpace": false,
+          "viewportAnchor": false
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 1544.0,
+            "y": 606.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "91be4bcb-e395-4be4-b063-8f3136bc4d3d",
+      "components": {
+        "ECS::Name": {
+          "value": "Bull"
+        },
+        "playground::Animator": {
+          "walk": {
+            "sheet": "bongo_marche_spritesheet.png",
+            "frames": 8,
+            "fps": 12.0
+          },
+          "idle": {
+            "sheet": "bongo_repos_spritesheet.png",
+            "frames": 12,
+            "fps": 6.0
+          },
+          "jump": {
+            "sheet": "bongo_saut_spritesheet.png",
+            "frames": 3,
+            "fps": 0.0
+          },
+          "clip": 1,
+          "frame": 0,
+          "elapsed": 0.0
+        },
+        "playground::PlayerController": {
+          "walkSpeed": 300.0,
+          "jumpSpeed": 800.0,
+          "gravity": 2667.0,
+          "groundY": 600.0,
+          "landingSeconds": 0.1,
+          "velocityY": 0.0,
+          "landingLeft": 0.0,
+          "airborne": false,
+          "walking": false,
+          "facingLeft": false
+        },
+        "playground::Sprite": {
+          "sheet": "bongo_repos_spritesheet.png",
+          "frame": 0,
+          "frameSize": {
+            "x": 512.0,
+            "y": 512.0
+          },
+          "drawSize": {
+            "x": 128.0,
+            "y": 128.0
+          },
+          "anchor": {
+            "x": 0.5,
+            "y": 0.8984375
+          },
+          "flipX": false,
+          "tint": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 1.0
+          },
+          "layer": 1
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 120.0,
+            "y": 600.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "ed6f14ce-ff98-4d47-b1d5-7ac9f81f19d6",
+      "components": {
+        "ECS::Name": {
+          "value": "Camera"
+        },
+        "playground::Camera": {
+          "zoom": 1.0,
+          "followTarget": "Bull"
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 120.0,
+            "y": 360.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "a33ec710-ff87-4a18-b0c2-d285af42ff2f",
+      "components": {
+        "ECS::Name": {
+          "value": "HUD bar"
+        },
+        "playground::RectShape": {
+          "size": {
+            "x": 8192.0,
+            "y": 36.0
+          },
+          "color": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 0.15686275
+          },
+          "layer": 2,
+          "topEdge": false,
+          "screenSpace": true
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": "f3336a6d-b7d5-44cd-a7c7-fa349a3ae0ef",
+      "components": {
+        "ECS::Name": {
+          "value": "HUD text"
+        },
+        "playground::HudText": {
+          "color": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 1.0
+          }
+        },
+        "playground::Transform": {
+          "position": {
+            "x": 40.0,
+            "y": 4.0
+          },
+          "rotation": 0.0
+        }
+      }
+    }
+  ]
+}

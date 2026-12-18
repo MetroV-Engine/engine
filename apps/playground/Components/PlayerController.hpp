@@ -15,6 +15,8 @@
 
 #include "ECS/Reflection/Reflection.hpp"
 
+namespace playground {
+
 // The Transform is the point under the hooves; y grows downwards.
 struct PlayerController
 {
@@ -31,7 +33,9 @@ struct PlayerController
     bool facingLeft = false;        // the sheets are drawn facing right
 };
 
-E_REFLECT(PlayerController)
+}
+
+E_REFLECT(playground::PlayerController)
     E_FIELD(walkSpeed, float)
     E_FIELD(jumpSpeed, float)
     E_FIELD(gravity, float)

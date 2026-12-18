@@ -15,6 +15,8 @@
 
 #include "Components/Layer.hpp"
 
+namespace playground {
+
 struct RectShape
 {
     Vec2f size{100.0f, 20.0f};
@@ -24,10 +26,12 @@ struct RectShape
     bool screenSpace = false;   // ignores the camera, e.g. the HUD bar
 };
 
-E_REFLECT(RectShape)
-    E_FIELD(size, Vec2f)
-    E_FIELD(color, Rgba)
-    E_FIELD(layer, DrawLayer)
+}
+
+E_REFLECT(playground::RectShape)
+    E_FIELD(size, playground::Vec2f)
+    E_FIELD(color, playground::Rgba)
+    E_FIELD(layer, playground::DrawLayer)
     E_FIELD(topEdge, bool)
     E_FIELD(screenSpace, bool)
 E_END

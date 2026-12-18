@@ -15,13 +15,17 @@
 
 #include "Components/Layer.hpp"
 
+namespace playground {
+
 struct GradientBackground
 {
     Rgba top;
     Rgba bottom;
 };
 
-E_REFLECT(GradientBackground)
-    E_FIELD(top, Rgba)
-    E_FIELD(bottom, Rgba)
+}
+
+E_REFLECT(playground::GradientBackground)
+    E_FIELD(top, playground::Rgba)
+    E_FIELD(bottom, playground::Rgba)
 E_END

@@ -19,6 +19,8 @@
 
 #include <cmath>
 
+namespace playground {
+
 namespace {
 
 enum Clip
@@ -83,4 +85,6 @@ void AnimationSystem::update(ECS::Registry &world, const double dt)
         sprite.frame = animator.frame;
         sprite.flipX = controller.facingLeft;
     }
+}
+
 }

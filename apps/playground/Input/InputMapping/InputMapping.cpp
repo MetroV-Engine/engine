@@ -13,9 +13,13 @@
 
 #include "InputMapping.hpp"
 
+namespace playground {
+
 InputState inputFromKeys(const bool active, const bool left, const bool right, const bool jumpPressed)
 {
     if (!active)
         return InputState{};
     return InputState{left, right, jumpPressed};
+}
+
 }

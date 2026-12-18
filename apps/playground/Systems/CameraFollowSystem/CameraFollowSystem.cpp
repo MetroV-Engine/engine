@@ -16,6 +16,8 @@
 #include "Components/Camera.hpp"
 #include "Components/Transform.hpp"
 
+namespace playground {
+
 void CameraFollowSystem::update(ECS::Registry &world, double)
 {
     for (auto [camera, cameraTransform, settings] : world.view<Transform, Camera>()) {
@@ -29,4 +31,6 @@ void CameraFollowSystem::update(ECS::Registry &world, double)
             }
         }
     }
+}
+
 }

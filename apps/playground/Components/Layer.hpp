@@ -15,6 +15,8 @@
 
 #include "ECS/Reflection/Reflection.hpp"
 
+namespace playground {
+
 // {x, y}: the Inspector shows it as a Vec2.
 struct Vec2f
 {
@@ -39,12 +41,14 @@ enum class DrawLayer
     Foreground,
 };
 
-E_REFLECT(Vec2f)
+}
+
+E_REFLECT(playground::Vec2f)
     E_FIELD(x, float)
     E_FIELD(y, float)
 E_END
 
-E_REFLECT(Rgba)
+E_REFLECT(playground::Rgba)
     E_FIELD(r, float)
     E_FIELD(g, float)
     E_FIELD(b, float)

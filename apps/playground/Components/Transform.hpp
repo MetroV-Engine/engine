@@ -15,6 +15,8 @@
 
 #include "Components/Layer.hpp"
 
+namespace playground {
+
 // Same shape as the engine physics Transform, so moving to the shared one is a rename.
 struct Transform
 {
@@ -22,7 +24,9 @@ struct Transform
     float rotation = 0.0f;
 };
 
-E_REFLECT(Transform)
-    E_FIELD(position, Vec2f)
+}
+
+E_REFLECT(playground::Transform)
+    E_FIELD(position, playground::Vec2f)
     E_FIELD(rotation, float)
 E_END

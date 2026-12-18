@@ -15,5 +15,9 @@
 
 #include "Input/InputState.hpp"
 
+namespace playground {
+
 // Nothing gets through unless active: the Viewport is focused and the game is playing.
 InputState inputFromKeys(bool active, bool left, bool right, bool jumpPressed);
+
+}
