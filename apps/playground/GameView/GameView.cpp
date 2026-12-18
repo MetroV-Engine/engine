@@ -18,7 +18,6 @@
 #include "Input/InputMapping/InputMapping.hpp"
 #include "Input/InputState.hpp"
 #include "Rendering/DrawSystems/CameraDraw.hpp"
-#include "Rendering/DrawSystems/WorldDraw.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -39,10 +38,9 @@ bool held(const ImGuiKey a, const ImGuiKey b)
 
 } // namespace
 
-GameView::GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, RenderService &render,
+GameView::GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, RenderService &render, DrawPass &pass,
     std::function<PlayState()> playState)
-    : _world(world), _renderer(renderer), _render(render),
-      _pass({"playground::CameraDraw", "playground::WorldDraw"}), _playState(std::move(playState))
+    : _world(world), _renderer(renderer), _render(render), _pass(pass), _playState(std::move(playState))
 {
     // Where the playground's play mode starts: 240 above the bull's hooves.
     _viewCamera.center = gfx::Vec2{120.0f, 360.0f};
@@ -84,11 +82,11 @@ ViewportView GameView::operator()(ImDrawList *drawList, const ImVec2 min, const 
 
 void GameView::feedInput(const PlayState state) const
 {
-    if (!_world.hasResource<InputState>())
+    if (!_world.hasResource<playground::InputState>())
         return;
     // Typing in another panel must never move the game.
     const bool active = state == PlayState::Playing && ImGui::IsWindowFocused();
-    _world.getResource<InputState>() = inputFromKeys(active, held(ImGuiKey_A, ImGuiKey_LeftArrow),
+    _world.getResource<playground::InputState>() = playground::inputFromKeys(active, held(ImGuiKey_A, ImGuiKey_LeftArrow),
         held(ImGuiKey_D, ImGuiKey_RightArrow), ImGui::IsKeyPressed(ImGuiKey_Space, false));
 }
 

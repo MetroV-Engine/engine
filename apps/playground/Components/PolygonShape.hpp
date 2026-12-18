@@ -17,6 +17,8 @@
 
 #include <vector>
 
+namespace playground {
+
 struct PolygonShape
 {
     std::vector<Vec2f> points;
@@ -24,8 +26,10 @@ struct PolygonShape
     DrawLayer layer = DrawLayer::Background;
 };
 
-E_REFLECT(PolygonShape)
-    E_FIELD(points, std::vector<Vec2f>)
-    E_FIELD(color, Rgba)
-    E_FIELD(layer, DrawLayer)
+}
+
+E_REFLECT(playground::PolygonShape)
+    E_FIELD(points, std::vector<playground::Vec2f>)
+    E_FIELD(color, playground::Rgba)
+    E_FIELD(layer, playground::DrawLayer)
 E_END

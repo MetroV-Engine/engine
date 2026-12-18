@@ -19,6 +19,14 @@
 
 #include <utility>
 
+namespace playground {
+
+void PlayerSystem::init(ECS::Registry &world)
+{
+    if (!world.hasResource<InputState>())
+        world.setResource<InputState>();
+}
+
 void PlayerSystem::update(ECS::Registry &world, const double dt)
 {
     InputState input;
@@ -60,4 +68,6 @@ void PlayerSystem::update(ECS::Registry &world, const double dt)
             controller.landingLeft -= step;
         controller.walking = direction != 0;
     }
+}
+
 }

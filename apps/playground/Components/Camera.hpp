@@ -17,13 +17,17 @@
 
 #include <string>
 
+namespace playground {
+
 struct Camera
 {
     float zoom = 1.0f;          // > 1 magnifies
     std::string followTarget;   // name of the entity whose x it follows during play; empty: it stays put
 };
 
-E_REFLECT(Camera)
+}
+
+E_REFLECT(playground::Camera)
     E_FIELD(zoom, float)
     E_FIELD(followTarget, std::string)
 E_END

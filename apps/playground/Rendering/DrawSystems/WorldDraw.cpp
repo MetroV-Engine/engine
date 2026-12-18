@@ -30,6 +30,8 @@
 #include <array>
 #include <vector>
 
+namespace playground {
+
 namespace {
 
 constexpr float EdgeThickness = 3.0f;
@@ -133,8 +135,6 @@ void drawHudTexts(ECS::Registry &world, gfx::IRenderer &renderer, const gfx::Fon
 }
 
 } // namespace
-
-namespace playground {
 
 void WorldDraw::draw(ECS::Registry &world, RenderService &render)
 {

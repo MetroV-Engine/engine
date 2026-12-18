@@ -17,6 +17,8 @@
 
 #include <string>
 
+namespace playground {
+
 struct AnimationClip
 {
     std::string sheet;          // empty: the clip is missing
@@ -35,16 +37,18 @@ struct Animator
     float elapsed = 0.0f;
 };
 
-E_REFLECT(AnimationClip)
+}
+
+E_REFLECT(playground::AnimationClip)
     E_FIELD(sheet, std::string)
     E_FIELD(frames, int)
     E_FIELD(fps, float)
 E_END
 
-E_REFLECT(Animator)
-    E_FIELD(walk, AnimationClip)
-    E_FIELD(idle, AnimationClip)
-    E_FIELD(jump, AnimationClip)
+E_REFLECT(playground::Animator)
+    E_FIELD(walk, playground::AnimationClip)
+    E_FIELD(idle, playground::AnimationClip)
+    E_FIELD(jump, playground::AnimationClip)
     E_FIELD(clip, int)
     E_FIELD(frame, int)
     E_FIELD(elapsed, float)

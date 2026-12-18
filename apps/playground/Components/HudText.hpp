@@ -15,11 +15,15 @@
 
 #include "Components/Layer.hpp"
 
+namespace playground {
+
 struct HudText
 {
     Rgba color;
 };
 
-E_REFLECT(HudText)
-    E_FIELD(color, Rgba)
+}
+
+E_REFLECT(playground::HudText)
+    E_FIELD(color, playground::Rgba)
 E_END

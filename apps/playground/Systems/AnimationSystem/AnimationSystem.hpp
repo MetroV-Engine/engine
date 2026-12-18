@@ -13,13 +13,21 @@
 
 #pragma once
 
+#include "ECS/Core/System/SystemCatalog.hpp"
 #include "ECS/ECS.hpp"
 
 #include <string>
+
+namespace playground {
 
 class AnimationSystem : public ECS::ISystem
 {
 public:
     void update(ECS::Registry &world, double dt) override;
-    const std::string name() const override { return "AnimationSystem"; }
+    const std::string name() const override { return "playground::AnimationSystem"; }
 };
+
+}
+
+// Found by name: the scene file lists it in "systems".
+E_SYSTEM(playground::AnimationSystem)

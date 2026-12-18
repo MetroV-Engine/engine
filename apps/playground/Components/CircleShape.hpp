@@ -15,6 +15,8 @@
 
 #include "Components/Layer.hpp"
 
+namespace playground {
+
 struct CircleShape
 {
     float radius = 10.0f;
@@ -24,10 +26,12 @@ struct CircleShape
     bool viewportAnchor = false;    // screen space only: the Transform is a fraction of the viewport (the sun)
 };
 
-E_REFLECT(CircleShape)
+}
+
+E_REFLECT(playground::CircleShape)
     E_FIELD(radius, float)
-    E_FIELD(color, Rgba)
-    E_FIELD(layer, DrawLayer)
+    E_FIELD(color, playground::Rgba)
+    E_FIELD(layer, playground::DrawLayer)
     E_FIELD(screenSpace, bool)
     E_FIELD(viewportAnchor, bool)
 E_END

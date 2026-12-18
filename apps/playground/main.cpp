@@ -12,19 +12,17 @@
 */
 
 // The game: sky, hills, platforms and a bull (A/D or arrows walk, Space hops),
-// built from ECS entities that the Hierarchy lists and the Inspector edits.
-// Play (F5) runs the systems, Stop puts the level back.
+// loaded from scenes/level.json: ECS entities that the Hierarchy lists and the
+// Inspector edits, with the systems and draw systems the file names (the same
+// data the runtime runs). Play (F5) runs the systems, Stop puts the level back.
 //
 //   ./build/all/playground                    SDL3
 //   ./build/bgfx/playground --backend=bgfx   bgfx (the bgfx preset)
 
-#include "Level/Level/Level.hpp"
-#include "Systems/AnimationSystem/AnimationSystem.hpp"
-#include "Systems/CameraFollowSystem/CameraFollowSystem.hpp"
-#include "Systems/PlayerSystem/PlayerSystem.hpp"
 #include "GameView/GameView.hpp"
 
 #include "Engine/Rendering/RenderService.hpp"
+#include "Engine/Scenes/DataScene.hpp"
 
 #include "Renderer/BasePath/BasePath.hpp"
 #include "Renderer/Colors/Colors.hpp"
@@ -105,15 +103,19 @@ int main(int argc, char **argv)
         if (!render.loadFont("DejaVuSans.ttf", FontPixelHeight))
             logger.warning("Playground", "No font: the HUD has no text");
 
-        ECS::Registry world;
-        spawnLevel(world);
-        ECS::SystemManager systems;
-        systems.addSystem<PlayerSystem>(world);
-        systems.addSystem<AnimationSystem>(world);
-        systems.addSystem<CameraFollowSystem>(world);
+        // The level, its systems and its draw systems come from the file; onEnter() creates the latter two.
+        const std::string levelFile = tools::pathNextToExecutable("scenes/level.json");
+        const std::unique_ptr<DataScene> level = DataScene::fromFile(levelFile, "level");
+        if (level == nullptr) {
+            logger.error("Playground", "Cannot load " + levelFile + " (see the errors above)");
+            return 1;
+        }
+        level->onEnter();
+        if (!level->loadReport().ok() || !level->loadReport().warnings.empty())
+            logger.warning("Playground", "The level loaded with errors or warnings (see above)");
 
-        Editor editor(gui, world, systems);
-        GameView view(world, *renderer, render, [&editor] { return editor.playState(); });
+        Editor editor(gui, level->registry(), level->systems());
+        GameView view(level->registry(), *renderer, render, level->drawPass(), [&editor] { return editor.playState(); });
         editor.setViewportRenderer([&view](ImDrawList *drawList, ImVec2 min, ImVec2 max) { return view(drawList, min, max); });
         logger.info("Playground", std::string("Rendering through ") + renderer->backendName());
         editor.run();

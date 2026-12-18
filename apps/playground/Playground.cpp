@@ -1,7 +1,8 @@
 /*
-    Created on: 11/17/26
-    Filename: Level.hpp
-    Description: Spawns the playground level: sky, sun, hills, ground, platforms, bushes, bull, camera, HUD.
+    Created on: 12/18/26
+    Filename: Playground.cpp
+    Description: Compiles the playground's registrations (E_REFLECT, E_SYSTEM, E_DRAW_SYSTEM, E_GAME) into the program.
+
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -11,9 +12,6 @@
     ╚═╝     ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝   ╚═══╝
 */
 
-#pragma once
-
-#include "ECS/ECS.hpp"
-
-// Every entity is named, so the Hierarchy lists them and systems can find them.
-void spawnLevel(ECS::Registry &world);
+// Nothing in a program names the playground: this file, in the playground_game OBJECT library, is linked whole,
+// so every registration of Playground.hpp runs before main.
+#include "Playground.hpp"

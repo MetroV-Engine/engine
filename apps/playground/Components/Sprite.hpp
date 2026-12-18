@@ -17,6 +17,8 @@
 
 #include <string>
 
+namespace playground {
+
 // Frames are laid out left to right on the first row of the sheet.
 struct Sprite
 {
@@ -30,13 +32,15 @@ struct Sprite
     DrawLayer layer = DrawLayer::Game;
 };
 
-E_REFLECT(Sprite)
+}
+
+E_REFLECT(playground::Sprite)
     E_FIELD(sheet, std::string)
     E_FIELD(frame, int)
-    E_FIELD(frameSize, Vec2f)
-    E_FIELD(drawSize, Vec2f)
-    E_FIELD(anchor, Vec2f)
+    E_FIELD(frameSize, playground::Vec2f)
+    E_FIELD(drawSize, playground::Vec2f)
+    E_FIELD(anchor, playground::Vec2f)
     E_FIELD(flipX, bool)
-    E_FIELD(tint, Rgba)
-    E_FIELD(layer, DrawLayer)
+    E_FIELD(tint, playground::Rgba)
+    E_FIELD(layer, playground::DrawLayer)
 E_END
