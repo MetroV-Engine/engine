@@ -1,7 +1,7 @@
 /*
     Created on: 11/17/26
-    Filename: RenderSystem.cpp
-    Description: Draws every visible entity of the world through IRenderer.
+    Filename: WorldDraw.cpp
+    Description: Draws every visible entity of the world through the RenderService.
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -11,7 +11,7 @@
     ╚═╝     ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝   ╚═══╝
 */
 
-#include "RenderSystem.hpp"
+#include "WorldDraw.hpp"
 
 #include "Components/CircleShape.hpp"
 #include "Components/GradientBackground.hpp"
@@ -21,7 +21,8 @@
 #include "Components/Sprite.hpp"
 #include "Components/Transform.hpp"
 #include "Rendering/Convert.hpp"
-#include "Rendering/TextureCache/TextureCache.hpp"
+
+#include "Engine/Rendering/RenderService.hpp"
 
 #include "Renderer/Colors/Colors.hpp"
 #include "Renderer/IRenderer.hpp"
@@ -133,10 +134,13 @@ void drawHudTexts(ECS::Registry &world, gfx::IRenderer &renderer, const gfx::Fon
 
 } // namespace
 
-namespace RenderSystem {
+namespace playground {
 
-void draw(ECS::Registry &world, gfx::IRenderer &renderer, TextureCache &textures, const gfx::Font *font, const gfx::Vec2 viewport)
+void WorldDraw::draw(ECS::Registry &world, RenderService &render)
 {
+    gfx::IRenderer &renderer = render.renderer();
+    TextureCache &textures = render.textures();
+    const gfx::Vec2 viewport = render.viewport();
     // Within a layer submission order decides: circles under polygons under rects under sprites.
     drawGradients(world, renderer, viewport);
     for (const DrawLayer layer : Layers) {
@@ -145,7 +149,7 @@ void draw(ECS::Registry &world, gfx::IRenderer &renderer, TextureCache &textures
         drawRects(world, renderer, layer);
         drawSprites(world, renderer, textures, layer);
     }
-    drawHudTexts(world, renderer, font);
+    drawHudTexts(world, renderer, render.font());
 }
 
 }

@@ -19,14 +19,15 @@
 //   ./build/bgfx/playground --backend=bgfx   bgfx (the bgfx preset)
 
 #include "Level/Level/Level.hpp"
-#include "Rendering/TextureCache/TextureCache.hpp"
 #include "Systems/AnimationSystem/AnimationSystem.hpp"
 #include "Systems/CameraFollowSystem/CameraFollowSystem.hpp"
 #include "Systems/PlayerSystem/PlayerSystem.hpp"
 #include "GameView/GameView.hpp"
 
+#include "Engine/Rendering/RenderService.hpp"
+
 #include "Renderer/BasePath/BasePath.hpp"
-#include "Renderer/Font/Font.hpp"
+#include "Renderer/Colors/Colors.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
 
 #include "core/Editor/Editor.hpp"
@@ -36,19 +37,15 @@
 
 #include "ECS/ECS.hpp"
 
-#include <cstdint>
 #include <cstdio>
 #include <exception>
-#include <fstream>
-#include <iterator>
 #include <memory>
-#include <optional>
 #include <string>
-#include <vector>
 
 namespace {
 
 constexpr float FontPixelHeight = 24.0f;
+constexpr gfx::Color Background = gfx::fromHex(0x181A20FF);
 
 void printUsage(const char *program)
 {
@@ -57,14 +54,6 @@ void printUsage(const char *program)
                 "%s"
                 "  --help, -h       Show this help\n",
         program, UiBackendOptionHelp);
-}
-
-std::vector<uint8_t> readFile(const std::string &path)
-{
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-        return {};
-    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
 } // namespace
@@ -110,11 +99,11 @@ int main(int argc, char **argv)
             return 1;
         }
 
-        const std::vector<uint8_t> ttf = readFile(tools::pathNextToExecutable("assets/DejaVuSans.ttf"));
-        const std::unique_ptr<gfx::Font> font = gfx::Font::create(*renderer, ttf, FontPixelHeight);
-        if (font == nullptr)
+        // The textures and the font of the game, on the renderer: dies before it.
+        RenderService render(*renderer, tools::pathNextToExecutable("assets/"));
+        render.setClearColor(Background);
+        if (!render.loadFont("DejaVuSans.ttf", FontPixelHeight))
             logger.warning("Playground", "No font: the HUD has no text");
-        TextureCache textures(*renderer, tools::pathNextToExecutable("assets/"));
 
         ECS::Registry world;
         spawnLevel(world);
@@ -124,7 +113,7 @@ int main(int argc, char **argv)
         systems.addSystem<CameraFollowSystem>(world);
 
         Editor editor(gui, world, systems);
-        GameView view(world, *renderer, textures, font.get(), [&editor] { return editor.playState(); });
+        GameView view(world, *renderer, render, [&editor] { return editor.playState(); });
         editor.setViewportRenderer([&view](ImDrawList *drawList, ImVec2 min, ImVec2 max) { return view(drawList, min, max); });
         logger.info("Playground", std::string("Rendering through ") + renderer->backendName());
         editor.run();
