@@ -392,4 +392,43 @@ void run_serialize_world_tests() {
         const Json json = parseJson(serialize(world, nullptr, {}, &scene));
         expect(json["systems"] == Json::array({"Twin", "Twin"}));
     };
+
+    // ---- SceneInfo: the "drawSystems" block
+
+    "serialize writes the draw systems of the scene, in order"_test = [] {
+        ECS::Registry world;
+        spawnWithUuid(world);
+        serial::SceneInfo scene;
+        scene.systems = {"Input"};
+        scene.drawSystems = {"Background", "Sprites", "Hud"};
+
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+
+        expect(json["drawSystems"] == Json::array({"Background", "Sprites", "Hud"}));
+        expect(json["systems"] == Json::array({"Input"}));
+        expect(json["entities"].size() == 1_u);
+    };
+
+    "serialize writes no drawSystems block without a SceneInfo"_test = [] {
+        ECS::Registry world;
+        const Json json = parseJson(serialize(world));
+        expect(!json.contains("drawSystems"));
+    };
+
+    "serialize writes an empty drawSystems block for a scene without draw systems"_test = [] {
+        ECS::Registry world;
+        const serial::SceneInfo scene;
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json.contains("drawSystems"));
+        expect(json["drawSystems"].is_array());
+        expect(json["drawSystems"].empty());
+    };
+
+    "serialize writes the draw systems as given, duplicates included"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Twin", "Twin"};
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json["drawSystems"] == Json::array({"Twin", "Twin"}));
+    };
 }

@@ -2,9 +2,13 @@
 
 #include <string>
 #include <type_traits>
+#include <vector>
 
+#include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/Scene.hpp"
+#include "Renderer/NullRenderer/NullRenderer.hpp"
 #include "Support/RecordingScene.hpp"
+#include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
 
@@ -160,5 +164,44 @@ void run_scene_tests() {
         Scene* scene = new DestructionFlag(destroyed);
         delete scene;
         expect(destroyed);
+    };
+
+    // ---- drawPass, draw
+
+    "a scene starts with an empty draw pass"_test = [] {
+        Scene scene;
+        expect(scene.drawPass().empty());
+    };
+
+    "drawPass is the scene's own pass, kept between calls"_test = [] {
+        Scene scene;
+        expect(scene.drawPass().add("drawtest::First"));
+        expect(scene.drawPass().names() == std::vector<std::string>{"drawtest::First"});
+    };
+
+    "draw runs the draw pass on the scene's registry, with the service given"_test = [] {
+        drawtest::DrawLog::clear();
+        gfx::NullRenderer renderer(64, 64);
+        RenderService render(renderer, "");
+        Scene scene;
+        scene.drawPass().add("drawtest::First");
+        scene.drawPass().add("drawtest::Second");
+
+        scene.draw(render);
+
+        expect(drawtest::DrawLog::calls == std::vector<std::string>{"drawtest::First", "drawtest::Second"});
+        expect(drawtest::DrawLog::worlds == std::vector<ECS::Registry*>{&scene.registry(), &scene.registry()});
+        expect(drawtest::DrawLog::services == std::vector<RenderService*>{&render, &render});
+    };
+
+    "draw of a scene without draw systems draws nothing and updates nothing"_test = [] {
+        gfx::NullRenderer renderer(64, 64);
+        RenderService render(renderer, "");
+        Log log;
+        RecordingScene scene("S", log);
+        Scene& base = scene;
+        base.draw(render);
+        expect(renderer.recorded().empty());
+        expect(scene.updates == 0);
     };
 }
