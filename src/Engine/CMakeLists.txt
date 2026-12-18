@@ -2,7 +2,7 @@
 # the systems bridging the ECS and the other modules. No editor, no ImGui.
 #
 # Linked by apps/runtime and by src/Editor. Later, it becomes SHARED
-# (plugins / hot-reload), see COMPILATION.md. Once Rendering is enabled, add
+# (plugins / hot-reload), see COMPILATION.md. When engine_core uses the renderer, add
 #   target_link_libraries(engine_core PRIVATE engine_render)
 
 # Every .cpp under this folder is picked up automatically; CONFIGURE_DEPENDS
