@@ -1,7 +1,7 @@
 # engine_render: the backend-agnostic 2D renderer (gfx::IRenderer), its SDL3
-# backend and, with ENGINE_RENDERER_BGFX=ON, its bgfx backend. Built with
-# ENGINE_BUILD_RENDERER=ON (the default); vcpkg then installs the "renderer"
-# feature of the manifest (SDL3, stb). bgfx comes from cmake/Bgfx.cmake.
+# backend and, with ENGINE_RENDERER_BGFX=ON, its bgfx backend. Always built:
+# engine_core draws through it. Its dependencies (SDL3, stb) are base
+# dependencies of the vcpkg manifest. bgfx comes from cmake/Bgfx.cmake.
 # It does NOT depend on the ECS: the draw systems of engine_core (Engine/Rendering/) bridge the two.
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Stb REQUIRED)
