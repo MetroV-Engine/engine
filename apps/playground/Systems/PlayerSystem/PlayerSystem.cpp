@@ -14,8 +14,8 @@
 #include "PlayerSystem.hpp"
 
 #include "Components/PlayerController.hpp"
-#include "Components/Transform.hpp"
 
+#include "Engine/Components/Transform.hpp"
 #include "Engine/Input/Input.hpp"
 #include "Engine/Services/Services.hpp"
 
@@ -35,8 +35,8 @@ void PlayerSystem::update(ECS::Registry &world, const double dt)
     const float step = static_cast<float>(dt);
     const int direction = (right ? 1 : 0) - (left ? 1 : 0);
 
-    for (auto [entity, transform, controller] : world.view<Transform, PlayerController>()) {
-        Vec2f &feet = transform.position;
+    for (auto [entity, transform, controller] : world.view<metrov::Transform, PlayerController>()) {
+        gfx::Vec2 &feet = transform.position;
 
         if (jump && !controller.airborne) {
             controller.airborne = true;

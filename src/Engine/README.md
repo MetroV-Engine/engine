@@ -34,6 +34,10 @@ types are keys of the scene files: `"metrov::Name"`, `"metrov::Uuid"`.
 | `Rendering/DrawSystemCatalog.hpp` | `DrawSystemCatalog` and `E_DRAW_SYSTEM`: the draw systems that can be created by name |
 | `Rendering/DrawPass.hpp/.cpp` | `DrawPass`: draw systems created by name, called in order on a registry |
 | `Components/Name.hpp` | `Name`: optional display name of an entity, as a component; `spawnEntity(registry, name)` and `displayName(registry, entity)` (its Name, or "Entity <index>"). Not part of the ECS: a name is for people, not for the ECS |
+| `Components/Transform.hpp`, `Sprite.hpp`, `Camera.hpp`, `Shapes.hpp`, `Text.hpp` | The engine's 2D components, shared by every game (see "2D components" below) |
+| `Components/Graphics2D.hpp` | `DrawLayer`, `toGfxLayer` / `toGfxSpace`, and the reflection of `gfx::Vec2` and `gfx::Color` (bytes, 0 to 255) |
+| `Components/Components2D.hpp` | Includes them all with their draw systems; included by `DataScene.cpp`, so a scene file finds them by name |
+| `Rendering/DrawSystems/CameraDraw.hpp/.cpp`, `WorldDraw.hpp/.cpp` | `metrov::CameraDraw` (`findCamera`) and `metrov::WorldDraw`: draw the 2D components |
 | `Components/Uuid.hpp` | `Uuid`: persistent identity of an entity, and its reflection (in the header, so that including it registers the type) |
 | `Serialization/` | Saves and loads a world or a reflected value as text: see [Serialization/README.md](Serialization/README.md) |
 
@@ -124,6 +128,51 @@ renderer->endFrame();
   camera entity for example). The camera set last before `endFrame()` applies
   to the frame, so a host may call `setCamera()` again after the pass to
   override it (the editor's free camera).
+
+## 2D components: `Transform`, `Sprite`, `Camera`, shapes, `Text`
+
+Every game uses the same basic components, so a game made of them shows
+with no draw code of its own, and the editor's tools can move any game's
+objects. They are reflected: a scene file names them `"metrov::Transform"`...
+
+| Component | Fields |
+| --- | --- |
+| `Transform` | `position` (world units, y down), `rotation` (radians, clockwise), `scale` ({1, 1}) |
+| `Sprite` | `texture` (asset), `frame`, `frameSize` ({0, 0}: the whole texture), `size` ({0, 0}: the frame's size in pixels), `anchor` (fraction of the image put on the position), `flipX`, `tint`, `layer`, `screenSpace` |
+| `Camera` | `zoom`; its Transform's position is the centre of the screen |
+| `RectShape` | `size` (top-left corner on the position), `color`, `layer`, `screenSpace` |
+| `CircleShape` | `radius` (centred), `color`, `layer`, `screenSpace` |
+| `PolygonShape` | `points` (relative to the position), `color`, `layer`, `screenSpace` |
+| `Text` | `text`, `color`, `layer`, `screenSpace`; drawn with the `RenderService`'s font |
+
+```json
+"drawSystems": ["metrov::CameraDraw", "metrov::WorldDraw"],
+"entities": [{ "id": "...", "components": {
+    "metrov::Transform": { "position": { "x": 120, "y": 600 } },
+    "metrov::Sprite": { "texture": "hero.png", "frameSize": { "x": 64, "y": 64 }, "anchor": { "x": 0.5, "y": 1 } }
+}}]
+```
+
+- **Drawing.** `metrov::CameraDraw` sets the camera of the first entity with
+  a `Camera` and a `Transform`. `metrov::WorldDraw` draws every entity that
+  has a `Transform` and one of the others, layer by layer (`Background`,
+  `Game`, `Foreground`) and within a layer: circles, polygons, rectangles,
+  sprites, texts.
+- **Scale and rotation.** The scale multiplies a sprite's and a shape's
+  size, a circle's radius (by the larger scale) and a polygon's points. The
+  rotation turns a sprite about its centre, a rectangle and a polygon about
+  the position; a circle and a text do not turn, a text is not scaled.
+- **Sprite sheets.** Frame n is at column n % columns, row n / columns,
+  where columns is how many frames fit across the texture.
+- **Colors** are bytes, 0 to 255 (`{"r": 255, "g": 128, "b": 0, "a": 255}`);
+  a value above 255 is refused when a file is read. The `DrawLayer` is
+  written as a number: 0, 1, 2.
+- **Nothing is drawn** for a sprite whose texture cannot be loaded, a shape
+  of zero size, a polygon of fewer than 3 points, a text without a font or
+  an empty one.
+- A game keeps its own components for what is its own (the playground's
+  sky and sun, the Sokoban's `Player` and `Box`), and adds draw systems
+  before or after `metrov::WorldDraw` in its scene file.
 
 ## Events
 

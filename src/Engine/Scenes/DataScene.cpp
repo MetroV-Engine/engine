@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "ECS/Core/System/SystemCatalog.hpp"
+#include "Engine/Components/Components2D.hpp"   // registers the engine's 2D components and draw systems
 
 namespace metrov {
     namespace {

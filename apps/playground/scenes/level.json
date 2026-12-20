@@ -7,8 +7,10 @@
     "playground::CameraFollowSystem"
   ],
   "drawSystems": [
-    "playground::CameraDraw",
-    "playground::WorldDraw"
+    "playground::SkyDraw",
+    "metrov::CameraDraw",
+    "metrov::WorldDraw",
+    "playground::HudDraw"
   ],
   "entities": [
     {
@@ -17,26 +19,30 @@
         "metrov::Name": {
           "value": "Sky"
         },
-        "playground::GradientBackground": {
+        "playground::Sky": {
           "top": {
-            "r": 0.105882354,
-            "g": 0.16470589,
-            "b": 0.28627452,
-            "a": 1.0
+            "r": 27,
+            "g": 42,
+            "b": 73,
+            "a": 255
           },
           "bottom": {
-            "r": 0.8784314,
-            "g": 0.5411765,
-            "b": 0.36078432,
-            "a": 1.0
+            "r": 224,
+            "g": 138,
+            "b": 92,
+            "a": 255
           }
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 0.0,
             "y": 0.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -46,24 +52,29 @@
         "metrov::Name": {
           "value": "Sun glow"
         },
-        "playground::CircleShape": {
+        "playground::ScreenCircle": {
+          "fraction": {
+            "x": 0.72,
+            "y": 0.32
+          },
           "radius": 96.0,
           "color": {
-            "r": 1.0,
-            "g": 0.78431374,
-            "b": 0.34901962,
-            "a": 0.27450982
-          },
-          "layer": 0,
-          "screenSpace": true,
-          "viewportAnchor": true
+            "r": 255,
+            "g": 200,
+            "b": 89,
+            "a": 70
+          }
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 0.72,
             "y": 0.32
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -73,24 +84,29 @@
         "metrov::Name": {
           "value": "Sun"
         },
-        "playground::CircleShape": {
+        "playground::ScreenCircle": {
+          "fraction": {
+            "x": 0.72,
+            "y": 0.32
+          },
           "radius": 56.0,
           "color": {
-            "r": 1.0,
-            "g": 0.78431374,
-            "b": 0.34901962,
-            "a": 1.0
-          },
-          "layer": 0,
-          "screenSpace": true,
-          "viewportAnchor": true
+            "r": 255,
+            "g": 200,
+            "b": 89,
+            "a": 255
+          }
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 0.72,
             "y": 0.32
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -100,7 +116,7 @@
         "metrov::Name": {
           "value": "Far hills"
         },
-        "playground::PolygonShape": {
+        "metrov::PolygonShape": {
           "points": [
             {
               "x": -2000.0,
@@ -276,19 +292,24 @@
             }
           ],
           "color": {
-            "r": 0.2901961,
-            "g": 0.24705882,
-            "b": 0.36078432,
-            "a": 1.0
+            "r": 74,
+            "g": 63,
+            "b": 92,
+            "a": 255
           },
-          "layer": 0
+          "layer": 0,
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 0.0,
             "y": 0.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -298,7 +319,7 @@
         "metrov::Name": {
           "value": "Near hills"
         },
-        "playground::PolygonShape": {
+        "metrov::PolygonShape": {
           "points": [
             {
               "x": -2000.0,
@@ -474,19 +495,24 @@
             }
           ],
           "color": {
-            "r": 0.18039216,
-            "g": 0.2,
-            "b": 0.27058825,
-            "a": 1.0
+            "r": 46,
+            "g": 51,
+            "b": 69,
+            "a": 255
           },
-          "layer": 0
+          "layer": 0,
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 0.0,
             "y": 0.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -496,27 +522,63 @@
         "metrov::Name": {
           "value": "Ground"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 6000.0,
             "y": 120.0
           },
           "color": {
-            "r": 0.23529412,
-            "g": 0.28235295,
-            "b": 0.22745098,
-            "a": 1.0
+            "r": 60,
+            "g": 72,
+            "b": 58,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -2000.0,
             "y": 600.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "12607e37-fcd7-4171-b54c-942ac4c9002d",
+      "components": {
+        "metrov::Name": {
+          "value": "Ground edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": -2000.0,
+            "y": 600.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 6000.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 128,
+            "g": 136,
+            "b": 127,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -526,27 +588,63 @@
         "metrov::Name": {
           "value": "Platform 1"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -800.0,
             "y": 420.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "2ee41973-6846-468a-a303-e9e397d51f93",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 1 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": -800.0,
+            "y": 420.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -556,27 +654,63 @@
         "metrov::Name": {
           "value": "Platform 2"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -480.0,
             "y": 330.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "cbf1a836-0187-48db-8409-41dbed422aaf",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 2 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": -480.0,
+            "y": 330.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -586,27 +720,63 @@
         "metrov::Name": {
           "value": "Platform 3"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -160.0,
             "y": 240.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "6f1ed05d-2a78-4a3d-9821-a58d9c805979",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 3 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": -160.0,
+            "y": 240.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -616,27 +786,63 @@
         "metrov::Name": {
           "value": "Platform 4"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 160.0,
             "y": 150.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "849bec2e-bba3-45e2-b747-23262e2722df",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 4 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 160.0,
+            "y": 150.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -646,27 +852,63 @@
         "metrov::Name": {
           "value": "Platform 5"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 480.0,
             "y": 420.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "2577d242-5ce0-43c0-aba6-0680f7a26ad3",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 5 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 480.0,
+            "y": 420.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -676,27 +918,63 @@
         "metrov::Name": {
           "value": "Platform 6"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 800.0,
             "y": 330.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "fed41419-c0ad-4b4a-b465-d15e484246e7",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 6 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 800.0,
+            "y": 330.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -706,27 +984,63 @@
         "metrov::Name": {
           "value": "Platform 7"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 1120.0,
             "y": 240.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "9ecbc0ef-1b05-4eb8-9fad-d504dcd71330",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 7 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 1120.0,
+            "y": 240.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -736,27 +1050,63 @@
         "metrov::Name": {
           "value": "Platform 8"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 180.0,
             "y": 28.0
           },
           "color": {
-            "r": 0.36078432,
-            "g": 0.40784314,
-            "b": 0.5019608,
-            "a": 1.0
+            "r": 92,
+            "g": 104,
+            "b": 128,
+            "a": 255
           },
           "layer": 1,
-          "topEdge": true,
           "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 1440.0,
             "y": 150.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "b102f9aa-71e9-4bd3-9e75-34dec695c27b",
+      "components": {
+        "metrov::Name": {
+          "value": "Platform 8 edge"
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 1440.0,
+            "y": 150.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        },
+        "metrov::RectShape": {
+          "size": {
+            "x": 180.0,
+            "y": 3.0
+          },
+          "color": {
+            "r": 149,
+            "g": 157,
+            "b": 172,
+            "a": 255
+          },
+          "layer": 1,
+          "screenSpace": false
         }
       }
     },
@@ -766,24 +1116,27 @@
         "metrov::Name": {
           "value": "Bush 1.1"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -464.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -793,24 +1146,27 @@
         "metrov::Name": {
           "value": "Bush 1.2"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 52.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -420.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -820,24 +1176,27 @@
         "metrov::Name": {
           "value": "Bush 1.3"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": -376.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -847,24 +1206,27 @@
         "metrov::Name": {
           "value": "Bush 2.1"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 256.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -874,24 +1236,27 @@
         "metrov::Name": {
           "value": "Bush 2.2"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 52.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 300.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -901,24 +1266,27 @@
         "metrov::Name": {
           "value": "Bush 2.3"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 344.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -928,24 +1296,27 @@
         "metrov::Name": {
           "value": "Bush 3.1"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 816.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -955,24 +1326,27 @@
         "metrov::Name": {
           "value": "Bush 3.2"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 52.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 860.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -982,24 +1356,27 @@
         "metrov::Name": {
           "value": "Bush 3.3"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 904.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1009,24 +1386,27 @@
         "metrov::Name": {
           "value": "Bush 4.1"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 1456.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1036,24 +1416,27 @@
         "metrov::Name": {
           "value": "Bush 4.2"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 52.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 1500.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1063,24 +1446,27 @@
         "metrov::Name": {
           "value": "Bush 4.3"
         },
-        "playground::CircleShape": {
+        "metrov::CircleShape": {
           "radius": 38.0,
           "color": {
-            "r": 0.12156863,
-            "g": 0.2,
-            "b": 0.15294118,
-            "a": 1.0
+            "r": 31,
+            "g": 51,
+            "b": 39,
+            "a": 255
           },
           "layer": 2,
-          "screenSpace": false,
-          "viewportAnchor": false
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 1544.0,
             "y": 606.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1122,14 +1508,14 @@
           "walking": false,
           "facingLeft": false
         },
-        "playground::Sprite": {
-          "sheet": "bongo_repos_spritesheet.png",
+        "metrov::Sprite": {
+          "texture": "bongo_repos_spritesheet.png",
           "frame": 0,
           "frameSize": {
             "x": 512.0,
             "y": 512.0
           },
-          "drawSize": {
+          "size": {
             "x": 128.0,
             "y": 128.0
           },
@@ -1139,19 +1525,24 @@
           },
           "flipX": false,
           "tint": {
-            "r": 1.0,
-            "g": 1.0,
-            "b": 1.0,
-            "a": 1.0
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
           },
-          "layer": 1
+          "layer": 1,
+          "screenSpace": false
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 120.0,
             "y": 600.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1161,16 +1552,22 @@
         "metrov::Name": {
           "value": "Camera"
         },
-        "playground::Camera": {
-          "zoom": 1.0,
-          "followTarget": "Bull"
+        "metrov::Camera": {
+          "zoom": 1.0
         },
-        "playground::Transform": {
+        "playground::CameraFollow": {
+          "target": "Bull"
+        },
+        "metrov::Transform": {
           "position": {
             "x": 120.0,
             "y": 360.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1180,27 +1577,30 @@
         "metrov::Name": {
           "value": "HUD bar"
         },
-        "playground::RectShape": {
+        "metrov::RectShape": {
           "size": {
             "x": 8192.0,
             "y": 36.0
           },
           "color": {
-            "r": 1.0,
-            "g": 1.0,
-            "b": 1.0,
-            "a": 0.15686275
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 40
           },
           "layer": 2,
-          "topEdge": false,
           "screenSpace": true
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 0.0,
             "y": 0.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     },
@@ -1210,20 +1610,24 @@
         "metrov::Name": {
           "value": "HUD text"
         },
-        "playground::HudText": {
+        "playground::BackendLabel": {
           "color": {
-            "r": 1.0,
-            "g": 1.0,
-            "b": 1.0,
-            "a": 1.0
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
           }
         },
-        "playground::Transform": {
+        "metrov::Transform": {
           "position": {
             "x": 40.0,
             "y": 4.0
           },
-          "rotation": 0.0
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
         }
       }
     }
