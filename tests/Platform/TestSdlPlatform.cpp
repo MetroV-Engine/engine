@@ -4,13 +4,21 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "Engine/Events/EngineEvents.hpp"
+#include "Engine/Events/Events.hpp"
+#include "Engine/Services/Services.hpp"
 #include "Platform/Sdl/SdlPlatform.hpp"
 
 using namespace boost::ut;
+using metrov::EventReader;
+using metrov::Events;
 using metrov::PixelSize;
-using metrov::PlatformEvents;
 using metrov::SdlPlatform;
+using metrov::Services;
+using metrov::WindowCloseRequested;
+using metrov::WindowResized;
 
 namespace {
     // Headless: SDL's dummy video driver opens windows without a display.
@@ -34,6 +42,36 @@ namespace {
         SDL_Event event{};
         event.type = SDL_EVENT_QUIT;
         SDL_PushEvent(&event);
+    }
+
+    // The engine's window queues, with a reader on each: what one poll sent.
+    struct Queues {
+        Services services;
+        EventReader<WindowCloseRequested> closeReader;
+        EventReader<WindowResized> resizeReader;
+
+        Queues() {
+            services.set<Events<WindowCloseRequested>>();
+            services.set<Events<WindowResized>>();
+        }
+        std::size_t closes() { return closeReader.read(services.get<Events<WindowCloseRequested>>()).size(); }
+        std::vector<PixelSize> resizes() {
+            std::vector<PixelSize> out;
+            for (const WindowResized& r : resizeReader.read(services.get<Events<WindowResized>>()))
+                out.push_back({r.width, r.height});
+            return out;
+        }
+    };
+
+    // Opens a platform and drops what SDL queued while opening the window.
+    std::unique_ptr<SdlPlatform> openQuiet(Queues& queues) {
+        auto platform = open();
+        if (platform) {
+            platform->pollEvents(queues.services);
+            (void)queues.closes();
+            (void)queues.resizes();
+        }
+        return platform;
     }
 }
 
@@ -79,68 +117,111 @@ void run_sdl_platform_tests() {
 
     // ---- pollEvents
 
-    "pollEvents with no event reports nothing"_test = [] {
-        auto platform = open();
+    "pollEvents with no event sends nothing"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
         expect((platform != nullptr) >> fatal);
-        platform->pollEvents();   // what SDL queued while opening the window
-        const PlatformEvents events = platform->pollEvents();
-        expect(!events.quitRequested);
-        expect(!events.resized.has_value());
+        platform->pollEvents(queues.services);
+        expect(queues.closes() == 0_ul);
+        expect(queues.resizes().empty());
     };
 
-    "pollEvents reports a quit"_test = [] {
-        auto platform = open();
+    "pollEvents sends a WindowCloseRequested on a quit, once"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
         expect((platform != nullptr) >> fatal);
-        platform->pollEvents();
         pushQuit();
-        expect(platform->pollEvents().quitRequested);
-        expect(!platform->pollEvents().quitRequested);   // read once
+        platform->pollEvents(queues.services);
+        expect(queues.closes() == 1_ul);
+        platform->pollEvents(queues.services);
+        expect(queues.closes() == 0_ul);
     };
 
-    "pollEvents reports the window's new pixel size"_test = [] {
-        auto platform = open();
+    "pollEvents sends the window's new pixel size"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
         expect((platform != nullptr) >> fatal);
-        platform->pollEvents();
         pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_GetWindowID(platform->window()), 800, 600);
-        const PlatformEvents events = platform->pollEvents();
-        expect((events.resized.has_value()) >> fatal);
-        expect(events.resized->width == 800_u);
-        expect(events.resized->height == 600_u);
-        expect(!events.quitRequested);
+        platform->pollEvents(queues.services);
+        const std::vector<PixelSize> sizes = queues.resizes();
+        expect((sizes.size() == 1_ul) >> fatal);
+        expect(sizes[0].width == 800_u);
+        expect(sizes[0].height == 600_u);
+        expect(queues.closes() == 0_ul);
     };
 
-    "pollEvents keeps the last of several resizes"_test = [] {
-        auto platform = open();
+    "pollEvents sends every resize, in order"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
         expect((platform != nullptr) >> fatal);
-        platform->pollEvents();
         const SDL_WindowID id = SDL_GetWindowID(platform->window());
         pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, id, 800, 600);
         pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, id, 1024, 768);
-        const PlatformEvents events = platform->pollEvents();
-        expect((events.resized.has_value()) >> fatal);
-        expect(events.resized->width == 1024_u);
-        expect(events.resized->height == 768_u);
+        platform->pollEvents(queues.services);
+        const std::vector<PixelSize> sizes = queues.resizes();
+        expect((sizes.size() == 2_ul) >> fatal);
+        expect(sizes[0].width == 800_u);
+        expect(sizes[1].width == 1024_u);
+        expect(sizes[1].height == 768_u);
     };
 
-    "pollEvents reports a quit and a resize of the same frame"_test = [] {
-        auto platform = open();
+    "pollEvents sends a minimized window's 0 size as is"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
         expect((platform != nullptr) >> fatal);
-        platform->pollEvents();
+        pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_GetWindowID(platform->window()), 0, 0);
+        platform->pollEvents(queues.services);
+        const std::vector<PixelSize> sizes = queues.resizes();
+        expect((sizes.size() == 1_ul) >> fatal);
+        expect(sizes[0].width == 0_u);
+    };
+
+    "pollEvents sends a quit and a resize of the same frame"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
+        expect((platform != nullptr) >> fatal);
         pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_GetWindowID(platform->window()), 640, 480);
         pushQuit();
-        const PlatformEvents events = platform->pollEvents();
-        expect(events.quitRequested);
-        expect(events.resized.has_value());
+        platform->pollEvents(queues.services);
+        expect(queues.closes() == 1_ul);
+        expect(queues.resizes().size() == 1_ul);
     };
 
     "pollEvents ignores another window's resize and other events"_test = [] {
-        auto platform = open();
+        Queues queues;
+        auto platform = openQuiet(queues);
         expect((platform != nullptr) >> fatal);
-        platform->pollEvents();
         pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_GetWindowID(platform->window()) + 1000, 800, 600);
         pushWindowEvent(SDL_EVENT_WINDOW_MOVED, SDL_GetWindowID(platform->window()), 10, 10);
-        const PlatformEvents events = platform->pollEvents();
-        expect(!events.quitRequested);
-        expect(!events.resized.has_value());
+        platform->pollEvents(queues.services);
+        expect(queues.closes() == 0_ul);
+        expect(queues.resizes().empty());
+    };
+
+    "pollEvents without the queues drains SDL and sends nothing"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
+        expect((platform != nullptr) >> fatal);
+        Services none;
+        pushQuit();
+        pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_GetWindowID(platform->window()), 800, 600);
+        platform->pollEvents(none);   // no throw
+        expect(none.size() == 0_ul);
+        platform->pollEvents(queues.services);
+        expect(queues.closes() == 0_ul);   // consumed by the first poll
+        expect(queues.resizes().empty());
+    };
+
+    "pollEvents with only one of the queues fills that one"_test = [] {
+        Queues queues;
+        auto platform = openQuiet(queues);
+        expect((platform != nullptr) >> fatal);
+        Services onlyCloses;
+        Events<WindowCloseRequested>& closes = onlyCloses.set<Events<WindowCloseRequested>>();
+        pushQuit();
+        pushWindowEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_GetWindowID(platform->window()), 800, 600);
+        platform->pollEvents(onlyCloses);
+        expect(closes.size() == 1_ul);
+        expect(!onlyCloses.has<Events<WindowResized>>());
     };
 }

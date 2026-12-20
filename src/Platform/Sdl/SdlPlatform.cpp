@@ -2,6 +2,10 @@
 
 #include <SDL3/SDL.h>
 
+#include "Engine/Events/EngineEvents.hpp"
+#include "Engine/Events/Events.hpp"
+#include "Engine/Services/Services.hpp"
+
 namespace metrov {
     std::unique_ptr<SdlPlatform> SdlPlatform::create(const std::string& title, uint32_t width, uint32_t height,
                                                      std::string* error) {
@@ -28,20 +32,24 @@ namespace metrov {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
 
-    PlatformEvents SdlPlatform::pollEvents() {
-        PlatformEvents events;
+    void SdlPlatform::pollEvents(Services& services) {
+        Events<WindowCloseRequested>* closes =
+            services.has<Events<WindowCloseRequested>>() ? &services.get<Events<WindowCloseRequested>>() : nullptr;
+        Events<WindowResized>* resizes =
+            services.has<Events<WindowResized>>() ? &services.get<Events<WindowResized>>() : nullptr;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
-                events.quitRequested = true;
+                if (closes)
+                    closes->send(WindowCloseRequested{});
             } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED &&
                        event.window.windowID == SDL_GetWindowID(_window)) {
-                // A minimized window reports 0: kept as is, RenderService::resize ignores it.
-                events.resized = PixelSize{static_cast<uint32_t>(event.window.data1),
-                                           static_cast<uint32_t>(event.window.data2)};
+                // A minimized window reports 0: sent as is, RenderService::resize ignores it.
+                if (resizes)
+                    resizes->send(WindowResized{static_cast<uint32_t>(event.window.data1),
+                                                static_cast<uint32_t>(event.window.data2)});
             }
         }
-        return events;
     }
 
     PixelSize SdlPlatform::pixelSize() const {

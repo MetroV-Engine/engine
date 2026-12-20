@@ -3,7 +3,8 @@
 #include <string>
 
 #include "ECS/ECS.hpp"
-#include "Engine/Services/QuitRequest.hpp"
+#include "Engine/Events/EngineEvents.hpp"
+#include "Engine/Events/Events.hpp"
 #include "Engine/Services/Services.hpp"
 #include "demo/Components.hpp"
 #include "demo/Terminal.hpp"
@@ -45,12 +46,11 @@ namespace demo {
 
     /**
      * @brief Reads the keys (arrows, WASD or ZQSD) and writes the player's
-     *        MoveIntent; Esc or Ctrl+C asks the engine to quit.
+     *        MoveIntent; Esc or Ctrl+C asks the engine to quit (AppExit).
      *
      * TEMPORARY: the game reads its keys from its own terminal, so it maps
      * its quit key itself. Once the engine has its input service (#124), the
-     * quit action is bound to an input of the engine, and still goes through
-     * QuitRequest.
+     * quit action is bound to an input of the engine, and still sends AppExit.
      */
     class InputSystem : public ECS::ISystem {
         public:
@@ -67,8 +67,8 @@ namespace demo {
                         case KEY_LEFT: case 'a': case 'q': dx = -1; dy = 0; break;
                         case KEY_RIGHT: case 'd': dx = 1; dy = 0; break;
                         case QuitKey: case CtrlC:
-                            if (metrov::hasService<metrov::QuitRequest>(world))
-                                metrov::getService<metrov::QuitRequest>(world).request();
+                            if (metrov::hasService<metrov::Events<metrov::AppExit>>(world))
+                                metrov::getService<metrov::Events<metrov::AppExit>>(world).send(metrov::AppExit{});
                             break;
                         default: break;
                     }

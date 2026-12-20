@@ -27,9 +27,9 @@ runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
   one. `--backend` and `--size` only apply to a window.
 - **bgfx** needs a build with it (`cmake --preset bgfx`); otherwise
   `--backend=bgfx` stops with an error.
-- **Quitting.** Closing the window or Ctrl+C (the platform), or the game
-  through the engine's `QuitRequest` service; the run also ends when no
-  scene is left.
+- **Quitting.** Closing the window or Ctrl+C (the platform sends a
+  `WindowCloseRequested`), or the game sending an `AppExit` event; the run
+  also ends when no scene is left.
 - **Assets.** Each game linked in gives its folder of assets (the
   `METROV_ASSETS_DIR` property of its target); the build copies it into
   `assets/` next to the runtime, where the `RenderService` looks.

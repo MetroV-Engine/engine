@@ -15,14 +15,15 @@ types are keys of the scene files: `"metrov::Name"`, `"metrov::Uuid"`.
 
 | File | Content |
 | --- | --- |
-| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (polls the platform, then calls `step` then `render`, until `stop()`, a quit request or no scene is left), `setPlatform(platform)`, `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
+| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (polls the platform, then calls `step` then `render`, until `stop()`, an `AppExit`, a window close or no scene is left), `setPlatform(platform)`, `setQuitOnWindowClose(bool)`, `addEvents<T>()` / `events<T>()`, `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
 | `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry`, `SystemManager` and `DrawPass`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks and `draw()` |
 | `Scenes/DataScene.hpp/.cpp` | `DataScene`: a scene built from a scene file (see below). `addDataScene(registry, id, file, setup)` registers one under an identifier |
 | `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active. `push(id)` builds a scene from its identifier |
 | `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
 | `Game/GameCatalog.hpp` | `GameCatalog` and `E_GAME`: the games in the program, and how each one prepares the Engine (see below) |
-| `Services/QuitRequest.hpp` | `QuitRequest`: a service of every initialized Engine, through which a game asks to quit (see below) |
-| `Platform/IPlatform.hpp` | `IPlatform`: the host's window events (quit, new size), read by `run()` (see below) |
+| `Events/Events.hpp` | `Events<T>` (a queue of events of type T, kept two frames), `EventReader<T>` (reads each event once), `EventRange<T>` (see below) |
+| `Events/EngineEvents.hpp` | The engine's events: `AppExit`, `WindowCloseRequested`, `WindowResized` (see below) |
+| `Platform/IPlatform.hpp` | `IPlatform`: the host's window, which sends its events into the engine's queues; polled by `run()` (see below) |
 | `Services/Services.hpp` | `Services`: objects owned by the Engine (asset cache, audio...), injected into every scene as `ServiceRef<T>`; read with `getService<T>(registry)` |
 | `Rendering/RenderService.hpp/.cpp` | `RenderService`: the host's `gfx::IRenderer` (referenced, never owned), the texture cache, the default font, the viewport size and the clear colour (see below) |
 | `Rendering/TextureCache.hpp/.cpp` | `TextureCache`: textures by asset name, loaded on first use |
@@ -121,16 +122,87 @@ renderer->endFrame();
   to the frame, so a host may call `setCamera()` again after the pass to
   override it (the editor's free camera).
 
-## Window and quitting: `IPlatform` and `QuitRequest`
+## Events
+
+Systems talk to each other, and the host talks to the game, through typed
+queues of events. An event is plain data (a struct, copied into its queue):
+it carries no function, and the systems that read it decide what to do.
+
+```cpp
+struct PlayerDied { ECS::Entity player; int score = 0; };
+
+// once, in the game's install():
+engine.addEvents<PlayerDied>();   // an Events<PlayerDied> service, aged by the engine
+
+// a system that sends:
+getService<Events<PlayerDied>>(registry).send({player, 120});
+
+// a system that reads: it keeps its own reader
+EventReader<PlayerDied> _died;
+for (const PlayerDied& e : _died.read(getService<Events<PlayerDied>>(registry)))
+    ...
+```
+
+Every queue is a service: it is shared by all the scenes, the host and the
+platform. No callback is called: a reader pulls the events when its system
+runs, so the order of the frame stays the order of the systems.
+
+**Delivery rules.**
+
+- An event is kept for the frame it is sent in and the next one: the engine
+  ages every queue at the end of each `step()` (`Events<T>::update()`).
+  An event sent between two frames (by the host or the platform) counts as
+  sent in the next frame.
+- A reader never gets the same event twice. Readers are independent: an
+  event read by one system is still there for the others.
+- A system that runs before the sender in the frame gets the event in the
+  next frame. Nothing is lost as long as the reader runs at least every
+  other frame.
+- A reader that does not read for two frames misses the events dropped in
+  between. A scene paused under another one is not updated: its systems
+  read nothing while it is paused (#111 decides what a scene does when it
+  resumes).
+- `addEvents<T>()` keeps a queue already there (even one added with
+  `addService`) and ages it from then on. `events<T>()` returns it, and
+  throws when it was never added. `step()` before `init()` ages nothing.
+
+## The engine's events: `AppExit`, window close, resize
+
+`init()` adds three queues (`Engine/Events/EngineEvents.hpp`):
+
+| Event | Sent by | What `run()` does |
+| --- | --- | --- |
+| `AppExit` | the game (any system) or the host | ends `run()` after the frame in which it was sent (that frame is drawn), then `shutdown()` exits the scenes |
+| `WindowCloseRequested` | the platform (window closed, Ctrl+C) | ends `run()` before that frame's update, unless `setQuitOnWindowClose(false)` |
+| `WindowResized { width, height }` | the platform, in pixels | resizes the `RenderService` to the last size of the frame, before the frame is updated (a size of 0, a minimized window, is ignored) |
+
+```cpp
+// in a system:
+getService<Events<AppExit>>(registry).send({});
+
+// a game that asks "are you sure?" before closing:
+engine.setQuitOnWindowClose(false);   // then a system reads WindowCloseRequested and sends AppExit
+```
+
+- Events sent before `run()` starts are not taken as a quit nor a resize.
+- `step()` never ends anything: a host with its own loop (the editor) reads
+  the queues itself. An `AppExit` stays in its queue after `run()`.
+- Game systems can read these queues too, for example `WindowResized` to
+  lay out a HUD.
+- What sends `AppExit` in the demo game is temporary: it reads its own
+  terminal. With the engine's input (#124) it will be an input of the engine.
+
+## Window: `IPlatform`
 
 The engine opens no window: the host does (the runtime, with SDL3) and gives
-the engine an `IPlatform`, which reports what happened to it since the last
-call. The engine names no SDL type.
+the engine an `IPlatform`. The engine names no SDL type.
 
 ```cpp
 class IPlatform {
     public:
-        virtual PlatformEvents pollEvents() = 0;   // { bool quitRequested; std::optional<PixelSize> resized; }
+        // Sends what happened since the last call into Events<WindowCloseRequested>
+        // and Events<WindowResized>; a queue that is missing is skipped.
+        virtual void pollEvents(Services& services) = 0;
 };
 engine.setPlatform(&platform);   // borrowed: the host keeps it alive while run() runs
 ```
@@ -138,23 +210,8 @@ engine.setPlatform(&platform);   // borrowed: the host keeps it alive while run(
 - **When.** `run()` polls the platform once, at the start of every frame,
   before `step(dt)`. `step()` and `render()` never poll: a host with its own
   loop (the editor) reads its own events.
-- **Quit.** A quit from the platform (the window closed, Ctrl+C) ends `run()`
-  before that frame is updated. A new size is given to the `RenderService`
-  (`resize`, a size of 0 is ignored), before the frame is updated and drawn.
 - **Without a platform** (the default), `run()` polls nothing: a headless or
-  terminal game ends with `stop()`, a quit request or an empty stack.
-
-A game asks to quit through the `QuitRequest` service, which `init()` adds:
-
-```cpp
-// in a system:
-getService<QuitRequest>(registry).request();
-```
-
-`run()` ends after the frame in which it was requested (that frame is drawn),
-then `shutdown()` exits the scenes. `run()` clears it when it starts; a host
-with its own loop reads `requested()` itself. What triggers it is up to the
-game for now: it will be bound to the engine's input (#124) once it exists.
+  terminal game ends with `stop()`, an `AppExit` or an empty stack.
 
 ## Frame rate
 

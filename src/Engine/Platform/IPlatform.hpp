@@ -1,28 +1,16 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 
 namespace metrov {
+    class Services;
+
     /**
      * @brief Size of a window's drawable area, in pixels.
      */
     struct PixelSize {
         uint32_t width = 0;
         uint32_t height = 0;
-    };
-
-    /**
-     * @brief What happened to the program's window since the last poll.
-     *
-     * Later, the input of the engine (#124) joins it.
-     */
-    struct PlatformEvents {
-        /** @brief The program was asked to quit (window closed, Ctrl+C on a window). */
-        bool quitRequested = false;
-
-        /** @brief The new size of the window's drawable area, when it changed. */
-        std::optional<PixelSize> resized;
     };
 
     /**
@@ -38,7 +26,15 @@ namespace metrov {
         public:
             virtual ~IPlatform() = default;
 
-            /** @brief Reads the pending events of the system, and returns what they mean to the engine. */
-            virtual PlatformEvents pollEvents() = 0;
+            /**
+             * @brief Reads the pending events of the system and sends what they
+             *        mean to the engine's event queues, found in `services`.
+             *
+             * The window's events go to Events<WindowCloseRequested> and
+             * Events<WindowResized> (Engine/Events/EngineEvents.hpp), which
+             * Engine::init() adds; a queue that is missing is skipped. The
+             * keyboard and the mouse join them with the engine's input (#124).
+             */
+            virtual void pollEvents(Services& services) = 0;
     };
 }

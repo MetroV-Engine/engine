@@ -13,8 +13,9 @@ namespace metrov {
 
     int Engine::init()
     {
-        if (!_services.has<QuitRequest>())
-            addService<QuitRequest>();
+        addEvents<AppExit>();
+        addEvents<WindowCloseRequested>();
+        addEvents<WindowResized>();
         _initialized = true;
         return 0;
     }
@@ -24,6 +25,8 @@ namespace metrov {
         if (!_initialized || !(dt >= 0.0))
             return 1;
         _scenes.update(dt);
+        for (const auto& [type, age] : _ageEvents)
+            age();
         return 0;
     }
 
@@ -56,17 +59,27 @@ namespace metrov {
         auto previous = Clock::now();
         auto nextFrame = previous;
 
-        QuitRequest& quit = _services.get<QuitRequest>();
-        quit.clear();
+        // The engine's own readers: what was sent before run() is not a quit nor a resize.
+        EventReader<AppExit> exits;
+        EventReader<WindowCloseRequested> closes;
+        EventReader<WindowResized> resizes;
+        exits.skip(events<AppExit>());
+        closes.skip(events<WindowCloseRequested>());
+        resizes.skip(events<WindowResized>());
+
         _running = true;
         while (_running && !_scenes.empty()) {
-            if (_platform) {
-                const PlatformEvents events = _platform->pollEvents();
-                if (events.quitRequested)
-                    break;
-                if (events.resized && _services.has<RenderService>())
-                    _services.get<RenderService>().resize(events.resized->width, events.resized->height);
+            if (_platform)
+                _platform->pollEvents(_services);
+            const EventRange<WindowResized> resized = resizes.read(events<WindowResized>());
+            if (!resized.empty() && _services.has<RenderService>()) {
+                const WindowResized* last = nullptr;
+                for (const WindowResized& size : resized)
+                    last = &size;
+                _services.get<RenderService>().resize(last->width, last->height);
             }
+            if (!closes.read(events<WindowCloseRequested>()).empty() && _quitOnWindowClose)
+                break;
 
             const auto now = Clock::now();
             double dt = std::chrono::duration<double>(now - previous).count();
@@ -76,7 +89,7 @@ namespace metrov {
 
             step(dt);
             render();
-            if (quit.requested())
+            if (!exits.read(events<AppExit>()).empty())
                 break;
 
             // Frame rate cap: sleep until the next frame is due. A late frame
@@ -123,6 +136,7 @@ namespace metrov {
         _running = false;
         _scenes.clear();
         _services.clear();
+        _ageEvents.clear();
         _initialized = false;
         return 0;
     }
