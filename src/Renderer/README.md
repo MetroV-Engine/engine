@@ -201,9 +201,9 @@ Noop device: it draws nothing, which is how the tests run bgfx without a GPU.
 
 ## Build
 
-`engine_render` is built when `ENGINE_BUILD_RENDERER` is ON (the default). vcpkg then installs the
-`renderer` feature of the manifest (SDL3 and stb). Like the ECS, it is included from `src/`:
-`#include "Renderer/IRenderer.hpp"`. It does not depend on the ECS.
+`engine_render` is always built: the engine draws its scenes through it (`Engine/Rendering/`). Its
+dependencies, SDL3 and stb, are base dependencies of the vcpkg manifest. Like the ECS, it is included
+from `src/`: `#include "Renderer/IRenderer.hpp"`. It does not depend on the ECS.
 
 `ENGINE_RENDERER_BGFX` (OFF by default) adds the bgfx backend. It fetches bgfx.cmake (pinned in
 `cmake/Bgfx.cmake`) and builds bgfx's shader compiler, which takes a long time on the first build. The
