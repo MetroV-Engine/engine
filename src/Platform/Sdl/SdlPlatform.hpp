@@ -8,16 +8,16 @@
 
 struct SDL_Window;
 
-namespace runtime {
+namespace metrov {
     /**
-     * @brief The runtime's window, made with SDL3, as the engine's IPlatform:
+     * @brief A host's window (the runtime's), made with SDL3, as the engine's IPlatform:
      *        closing it (or Ctrl+C) is a quit request, resizing it reports
      *        its new size in pixels.
      *
      * Starts SDL's video when created and stops it when destroyed: anything
      * drawing in the window (the renderer) must be destroyed first.
      */
-    class SdlPlatform final : public metrov::IPlatform {
+    class SdlPlatform final : public IPlatform {
         public:
             /**
              * @brief Opens a resizable window of width x height.
@@ -32,13 +32,13 @@ namespace runtime {
             SdlPlatform& operator=(const SdlPlatform&) = delete;
 
             /** @brief Reads SDL's pending events: SDL_EVENT_QUIT and the window's pixel size changes. */
-            metrov::PlatformEvents pollEvents() override;
+            PlatformEvents pollEvents() override;
 
             /** @brief The window, for gfx::makeRenderer. */
             SDL_Window* window() const { return _window; }
 
             /** @brief The window's drawable size in pixels (may differ from its size on a high-density screen). */
-            metrov::PixelSize pixelSize() const;
+            PixelSize pixelSize() const;
 
         private:
             SdlPlatform() = default;
