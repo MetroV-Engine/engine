@@ -7,8 +7,11 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "Engine/Engine.hpp"
+#include "Engine/Platform/IPlatform.hpp"
+#include "Engine/Services/QuitRequest.hpp"
 #include "Support/RecordingScene.hpp"
 #include "Support/SpyRenderer.hpp"
 #include "Support/TestDrawSystems.hpp"
@@ -26,6 +29,24 @@ namespace {
         };
         return scene;
     }
+
+    // A platform scripted frame by frame: pollEvents() returns events[n] on
+    // its n-th call (nothing past the end) and logs "poll".
+    class FakePlatform : public IPlatform {
+        public:
+            explicit FakePlatform(Log& log, std::vector<PlatformEvents> events = {})
+                : _log(log), _events(std::move(events)) {}
+            PlatformEvents pollEvents() override {
+                _log.push_back("poll");
+                const std::size_t frame = polls++;
+                return frame < _events.size() ? _events[frame] : PlatformEvents{};
+            }
+            std::size_t polls = 0;
+
+        private:
+            Log& _log;
+            std::vector<PlatformEvents> _events;
+    };
 }
 
 void run_engine_tests() {
@@ -900,5 +921,213 @@ void run_engine_tests() {
         engine.scenes().push(endsAfter(3, engine, log));
         expect(engine.run() == 0);
         expect(engine.scenes().empty());
+    };
+
+    // ---- init: the QuitRequest service
+
+    "init adds a QuitRequest service, not requested"_test = [] {
+        Engine engine;
+        engine.init();
+        expect(engine.services().has<QuitRequest>());
+        expect(!engine.services().get<QuitRequest>().requested());
+    };
+
+    "init twice keeps a single QuitRequest"_test = [] {
+        Engine engine;
+        engine.init();
+        QuitRequest& first = engine.services().get<QuitRequest>();
+        engine.init();
+        expect(&engine.services().get<QuitRequest>() == &first);
+    };
+
+    "init keeps a QuitRequest added before it"_test = [] {
+        Engine engine;
+        QuitRequest& mine = engine.addService<QuitRequest>();
+        engine.init();
+        expect(&engine.services().get<QuitRequest>() == &mine);
+    };
+
+    "init after shutdown adds the QuitRequest again"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.shutdown();
+        expect(!engine.services().has<QuitRequest>());
+        engine.init();
+        expect(engine.services().has<QuitRequest>());
+    };
+
+    // ---- quit request
+
+    "a quit request from a scene ends run after that frame"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        scene->onUpdate = [&](double) {
+            if (a->updates == 2)
+                getService<QuitRequest>(a->registry()).request();
+        };
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.run() == 0);
+
+        expect(engine.scenes().empty());
+        expect(log == Log{"A:onEnter", "A:update", "A:update", "A:onExit"});
+    };
+
+    "a quit request left from before run does not end it"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.services().get<QuitRequest>().request();
+        engine.scenes().push(endsAfter(2, engine, log));
+
+        expect(engine.run() == 0);
+
+        expect(log == Log{"A:onEnter", "A:update", "A:update", "A:onExit"});
+    };
+
+    "a quit request is still set after run, for the host to read"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        scene->onUpdate = [a](double) { getService<QuitRequest>(a->registry()).request(); };
+        engine.scenes().push(std::move(scene));
+        engine.run();
+        expect(engine.services().get<QuitRequest>().requested());
+    };
+
+    "step does not end on a quit request: the host reads it"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        engine.services().get<QuitRequest>().request();
+        expect(engine.step(0.016) == 0);
+        expect(engine.step(0.016) == 0);
+        expect(!engine.scenes().empty());
+    };
+
+    // ---- platform
+
+    "an engine has no platform by default"_test = [] {
+        Engine engine;
+        expect(engine.platform() == nullptr);
+    };
+
+    "setPlatform sets and clears the platform"_test = [] {
+        Log log;
+        FakePlatform platform(log);
+        Engine engine;
+        engine.setPlatform(&platform);
+        expect(engine.platform() == &platform);
+        engine.setPlatform(nullptr);
+        expect(engine.platform() == nullptr);
+    };
+
+    "run polls the platform once at the start of every frame"_test = [] {
+        Log log;
+        FakePlatform platform(log);
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.setPlatform(&platform);
+        engine.scenes().push(endsAfter(2, engine, log));
+        log.clear();
+
+        expect(engine.run() == 0);
+
+        expect(platform.polls == 2_u);
+        expect(log == Log{"poll", "A:update", "poll", "A:update", "A:onExit"});
+    };
+
+    "step and render never poll the platform"_test = [] {
+        Log log;
+        SpyRenderer renderer;
+        FakePlatform platform(log);
+        Engine engine;
+        engine.init();
+        engine.setPlatform(&platform);
+        engine.addService<RenderService>(renderer, "");
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        engine.step(0.016);
+        engine.render();
+        expect(platform.polls == 0_u);
+        engine.shutdown();
+    };
+
+    "a platform quit ends run before that frame's update"_test = [] {
+        Log log;
+        FakePlatform platform(log, {PlatformEvents{}, PlatformEvents{true, std::nullopt}});
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.setPlatform(&platform);
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        log.clear();
+
+        expect(engine.run() == 0);
+
+        expect(engine.scenes().empty());
+        expect(log == Log{"poll", "A:update", "poll", "A:onExit"});
+    };
+
+    "a platform resize resizes the RenderService"_test = [] {
+        Log log;
+        SpyRenderer renderer;
+        FakePlatform platform(log, {PlatformEvents{false, PixelSize{800, 600}}});
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.setPlatform(&platform);
+        RenderService& render = engine.addService<RenderService>(renderer, "");
+        float width = 0.0f;
+        auto scene = endsAfter(1, engine, log);
+        scene->onUpdate = [&](double) {
+            width = render.viewport().x;
+            engine.scenes().pop();
+        };
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.run() == 0);
+
+        expect(width == 800.0_f);   // resized before the frame's update
+        expect(renderer.resizes == 1);
+        expect(renderer.width == 800_u);
+        engine.shutdown();
+    };
+
+    "a platform resize without a RenderService is ignored"_test = [] {
+        Log log;
+        FakePlatform platform(log, {PlatformEvents{false, PixelSize{800, 600}}});
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.setPlatform(&platform);
+        engine.scenes().push(endsAfter(1, engine, log));
+        expect(engine.run() == 0);
+        expect(engine.scenes().empty());
+    };
+
+    "a platform resize to zero keeps the RenderService's size"_test = [] {
+        Log log;
+        SpyRenderer renderer;
+        FakePlatform platform(log, {PlatformEvents{false, PixelSize{0, 0}}});
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.setPlatform(&platform);
+        RenderService& render = engine.addService<RenderService>(renderer, "");
+        render.resize(640, 480);
+        engine.scenes().push(endsAfter(1, engine, log));
+        expect(engine.run() == 0);
+        expect(render.viewport().x == 640.0_f);
+        engine.shutdown();
     };
 }

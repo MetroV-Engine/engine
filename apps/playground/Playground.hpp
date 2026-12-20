@@ -33,16 +33,32 @@
 
 #include "Engine/Engine.hpp"
 #include "Engine/Game/GameCatalog.hpp"
+#include "Engine/Rendering/RenderService.hpp"
+
+#include "Renderer/Colors/Colors.hpp"
 
 // Registered with E_GAME: the runtime finds it in the GameCatalog without naming it. The level is data
 // (scenes/level.json); this file only makes the code the level names (components, systems, draw systems)
 // part of the program. Compiled in by Playground.cpp (the playground_game OBJECT library).
 namespace playground {
 
-// Nothing to add yet: PlayerSystem creates its InputState resource, and the host gives the RenderService
-// (a game never creates a renderer). Keyboard input becomes an engine service with #124.
-inline void install(Engine &)
+constexpr float FontPixelHeight = 24.0f;
+constexpr gfx::Color Background = gfx::fromHex(0x181A20FF);
+
+// The game's look on the host's RenderService: the HUD's font (DejaVuSans.ttf of its assets) and the clear colour.
+// Returns false when the font cannot be loaded (logged; the HUD then has no text).
+inline bool setUpRendering(RenderService &render)
 {
+    render.setClearColor(Background);
+    return render.loadFont("DejaVuSans.ttf", FontPixelHeight);
+}
+
+// No service of its own: PlayerSystem creates its InputState resource (keyboard input becomes an engine service
+// with #124). When the host draws, it sets up the host's RenderService; it never creates a renderer.
+inline void install(Engine &engine)
+{
+    if (engine.services().has<RenderService>())
+        setUpRendering(engine.services().get<RenderService>());
 }
 
 }
