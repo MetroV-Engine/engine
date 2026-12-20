@@ -1,7 +1,7 @@
 /*
-    Created on: 11/17/26
-    Filename: RectShape.hpp
-    Description: A filled rectangle whose top-left corner is the Transform.
+    Created on: 12/20/26
+    Filename: CameraFollow.hpp
+    Description: The camera follows an entity, found by its name, along x.
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -13,25 +13,20 @@
 
 #pragma once
 
-#include "Components/Layer.hpp"
+#include "ECS/Reflection/Reflection.hpp"
+
+#include <string>
 
 namespace playground {
 
-struct RectShape
+// On the camera's entity (with a metrov::Camera): CameraFollowSystem copies the target's x into its Transform.
+struct CameraFollow
 {
-    Vec2f size{100.0f, 20.0f};
-    Rgba color;
-    DrawLayer layer = DrawLayer::Game;
-    bool topEdge = false;       // a lighter line along the top, as on the platforms
-    bool screenSpace = false;   // ignores the camera, e.g. the HUD bar
+    std::string target;   // name of the entity followed; empty: the camera stays put
 };
 
 }
 
-E_REFLECT(playground::RectShape)
-    E_FIELD(size, playground::Vec2f)
-    E_FIELD(color, playground::Rgba)
-    E_FIELD(layer, playground::DrawLayer)
-    E_FIELD(topEdge, bool)
-    E_FIELD(screenSpace, bool)
+E_REFLECT(playground::CameraFollow)
+    E_FIELD(target, std::string)
 E_END

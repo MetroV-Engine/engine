@@ -15,7 +15,7 @@
 
 #include "Rendering/ViewMapping/ViewMapping.hpp"
 
-#include "Rendering/DrawSystems/CameraDraw.hpp"
+#include "Engine/Rendering/DrawSystems/CameraDraw.hpp"
 
 #include <algorithm>
 #include <array>
@@ -99,7 +99,7 @@ ViewportView GameView::operator()(ImDrawList *drawList, const ImVec2 min, const 
         navigate(ImGui::GetIO().DeltaTime);
 
     // Stopped, or a game without a Camera entity: the free view camera overrides the draw systems' one.
-    const std::optional<gfx::Camera2D> game = state == PlayState::Stopped ? std::nullopt : playground::findCamera(_world);
+    const std::optional<gfx::Camera2D> game = state == PlayState::Stopped ? std::nullopt : metrov::findCamera(_world);
     const gfx::Camera2D camera = game.value_or(_viewCamera);
     _renderer.beginFrame(_render.clearColor());
     _pass.draw(_world, _render);

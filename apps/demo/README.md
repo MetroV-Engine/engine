@@ -4,7 +4,7 @@ Push every box (`$`) onto a goal (`.`). It shows how the engine runs a game
 made of **data** and **systems**, with no game-specific C++ in the engine:
 
 - the **level is a scene file**, [scenes/sokoban.json](scenes/sokoban.json):
-  walls, goals, boxes and the player are entities with a `demo::Position`;
+  walls, goals, boxes and the player are entities with a `metrov::Transform` (one unit per cell);
 - the **logic is systems**, listed by name in the file's `"systems"` block and
   created by the engine through the system catalog (`E_SYSTEM`);
 - the **runtime** (`apps/runtime`) knows nothing about Sokoban: it loads the
@@ -57,7 +57,7 @@ cmake --build --preset all --target runtime
 
 | File | Content |
 | --- | --- |
-| [Components.hpp](Components.hpp) | `Position`, `Player`, `Box`, `Wall`, `Goal`, `MoveIntent`, reflected (`E_REFLECT`) so the file can describe them |
+| [Components.hpp](Components.hpp) | `Player`, `Box`, `Wall`, `Goal`, `MoveIntent`, reflected (`E_REFLECT`) so the file can describe them |
 | [Systems.hpp](Systems.hpp) | `TerminalInputSystem` (the terminal's keys → the engine's raw input events), `InputSystem` (the engine's `Input` → `MoveIntent`, Esc → `AppExit`), `MoveSystem` (moves the player, pushes boxes), `ProgressSystem` (boxes on goals → `Progress` resource), `RenderSystem` (draws the grid), registered with `E_SYSTEM` |
 | [Terminal.hpp](Terminal.hpp) | The terminal through curses, as a **service**: the only "renderer" and "input" of the demo |
 | [Demo.hpp](Demo.hpp) | The game: includes the components and systems, and registers `demo::install(engine)` (adds the terminal service) with `E_GAME` |

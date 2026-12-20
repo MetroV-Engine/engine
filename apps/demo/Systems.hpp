@@ -1,9 +1,12 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <initializer_list>
 #include <string>
 
 #include "ECS/ECS.hpp"
+#include "Engine/Components/Transform.hpp"
 #include "Engine/Events/EngineEvents.hpp"
 #include "Engine/Events/Events.hpp"
 #include "Engine/Input/Input.hpp"
@@ -30,13 +33,30 @@ namespace demo {
         bool solved() const { return total > 0 && placed == total; }
     };
 
+    /** @brief A cell of the grid: x to the right, y downwards. */
+    struct Cell {
+        int x = 0;
+        int y = 0;
+    };
+
+    /** @brief The cell of a Transform: its position, one unit per cell, rounded. */
+    inline Cell cellOf(const metrov::Transform& transform) {
+        return Cell{static_cast<int>(std::lround(transform.position.x)), static_cast<int>(std::lround(transform.position.y))};
+    }
+
+    /** @brief Puts a Transform on a cell. */
+    inline void moveTo(metrov::Transform& transform, Cell cell) {
+        transform.position = gfx::Vec2{static_cast<float>(cell.x), static_cast<float>(cell.y)};
+    }
+
     namespace detail {
         // The entity at a cell with component T, or an invalid one.
         template<typename T>
         ECS::Entity findAt(ECS::Registry& world, int x, int y) {
-            for (auto [entity, tag, position] : world.view<T, Position>()) {
+            for (auto [entity, tag, transform] : world.view<T, metrov::Transform>()) {
                 (void)tag;
-                if (position.x == x && position.y == y)
+                const Cell cell = cellOf(transform);
+                if (cell.x == x && cell.y == y)
                     return entity;
             }
             return ECS::Entity{};
@@ -125,7 +145,7 @@ namespace demo {
     class MoveSystem : public ECS::ISystem {
         public:
             void update(ECS::Registry& world, double) override {
-                for (auto [entity, player, position, intent] : world.view<Player, Position, MoveIntent>()) {
+                for (auto [entity, player, transform, intent] : world.view<Player, metrov::Transform, MoveIntent>()) {
                     (void)entity;
                     (void)player;
                     const int dx = intent.dx;
@@ -133,8 +153,9 @@ namespace demo {
                     intent = MoveIntent{};
                     if (dx == 0 && dy == 0)
                         continue;
-                    const int x = position.x + dx;
-                    const int y = position.y + dy;
+                    const Cell from = cellOf(transform);
+                    const int x = from.x + dx;
+                    const int y = from.y + dy;
                     if (detail::isAt<Wall>(world, x, y))
                         continue;
                     const ECS::Entity box = detail::findAt<Box>(world, x, y);
@@ -143,9 +164,9 @@ namespace demo {
                         const int by = y + dy;
                         if (detail::isAt<Wall>(world, bx, by) || detail::isAt<Box>(world, bx, by))
                             continue;   // the box cannot move: neither can the player
-                        world.getComponent<Position>(box) = Position{bx, by};
+                        moveTo(world.getComponent<metrov::Transform>(box), Cell{bx, by});
                     }
-                    position = Position{x, y};
+                    moveTo(transform, Cell{x, y});
                 }
             }
             const std::string name() const override { return "demo::MoveSystem"; }
@@ -157,11 +178,12 @@ namespace demo {
             void init(ECS::Registry& world) override { world.setResource<Progress>(); }
             void update(ECS::Registry& world, double) override {
                 Progress progress;
-                for (auto [entity, box, position] : world.view<Box, Position>()) {
+                for (auto [entity, box, transform] : world.view<Box, metrov::Transform>()) {
                     (void)entity;
                     (void)box;
                     ++progress.total;
-                    if (detail::isAt<Goal>(world, position.x, position.y))
+                    const Cell cell = cellOf(transform);
+                    if (detail::isAt<Goal>(world, cell.x, cell.y))
                         ++progress.placed;
                 }
                 world.getResource<Progress>() = progress;
@@ -180,20 +202,22 @@ namespace demo {
                 // Drawn in this order, each one over the previous: goals, walls, boxes, player.
                 draw<Goal>(world, '.');
                 draw<Wall>(world, '#');
-                for (auto [entity, box, position] : world.view<Box, Position>()) {
+                for (auto [entity, box, transform] : world.view<Box, metrov::Transform>()) {
                     (void)entity;
                     (void)box;
-                    put(position, detail::isAt<Goal>(world, position.x, position.y) ? '*' : '$');
+                    const Cell cell = cellOf(transform);
+                    put(cell, detail::isAt<Goal>(world, cell.x, cell.y) ? '*' : '$');
                 }
-                for (auto [entity, player, position] : world.view<Player, Position>()) {
+                for (auto [entity, player, transform] : world.view<Player, metrov::Transform>()) {
                     (void)entity;
                     (void)player;
-                    put(position, detail::isAt<Goal>(world, position.x, position.y) ? '+' : '@');
+                    const Cell cell = cellOf(transform);
+                    put(cell, detail::isAt<Goal>(world, cell.x, cell.y) ? '+' : '@');
                 }
                 int bottom = 0;
-                for (auto [entity, position] : world.view<Position>()) {
+                for (auto [entity, transform] : world.view<metrov::Transform>()) {
                     (void)entity;
-                    bottom = position.y > bottom ? position.y : bottom;
+                    bottom = std::max(bottom, cellOf(transform).y);
                 }
                 const Progress progress = world.hasResource<Progress>() ? world.getResource<Progress>() : Progress{};
                 mvprintw(bottom + 3, Left, "Boxes on goals: %d / %d", progress.placed, progress.total);
@@ -208,16 +232,16 @@ namespace demo {
             static constexpr int Top = 1;
             static constexpr int Left = 2;
 
-            static void put(const Position& position, char glyph) {
-                mvaddch(Top + position.y, Left + position.x, static_cast<chtype>(glyph));
+            static void put(Cell cell, char glyph) {
+                mvaddch(Top + cell.y, Left + cell.x, static_cast<chtype>(glyph));
             }
 
             template<typename T>
             static void draw(ECS::Registry& world, char glyph) {
-                for (auto [entity, tag, position] : world.view<T, Position>()) {
+                for (auto [entity, tag, transform] : world.view<T, metrov::Transform>()) {
                     (void)entity;
                     (void)tag;
-                    put(position, glyph);
+                    put(cellOf(transform), glyph);
                 }
             }
     };
