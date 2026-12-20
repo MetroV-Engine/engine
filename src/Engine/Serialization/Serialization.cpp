@@ -13,9 +13,10 @@
 #endif
 
 #include "ECS/Reflection/Reflection.hpp"
+#include "Engine/Components/Name.hpp"   // displayName(); also registers metrov::Name wherever scenes are loaded
 #include "Engine/Serialization/detail/ValueCodec.hpp"
 
-namespace serial {
+namespace metrov::serial {
     using namespace ECS;   // this file only: the ECS types (Registry, Entity, reflect...) without prefix
 
     namespace {
@@ -215,7 +216,7 @@ namespace serial {
                 Uuid id = uuidOf(inspector, entity);
                 bool assignable = uuid::isNull(id);
                 if (!assignable && used.count(id)) {
-                    rep.warnings.push_back(inspector.displayName(entity) + ": the Uuid " + uuid::toString(id) +
+                    rep.warnings.push_back(displayName(world, entity) + ": the Uuid " + uuid::toString(id) +
                                            " is used by another entity, a temporary one is written instead");
                     id = Uuid{};
                 }

@@ -8,6 +8,7 @@
 #include "TestComponents.hpp"
 
 #include "ECS/ECS.hpp"
+#include "Engine/Components/Name.hpp"
 
 #include <cmath>
 #include <limits>
@@ -44,7 +45,7 @@ void run_ecs_scene_tests()
     "ids: every live entity, named or not; a killed entity's id never comes back"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ECS::Entity named = world.spawnEntity("Hero");
+        const ECS::Entity named = metrov::spawnEntity(world, "Hero");
         const ECS::Entity anonymous = world.spawnEntity();
         const std::vector<ObjectId> roots = scene.roots();
         expect(roots.size() == 2_u);
@@ -59,7 +60,7 @@ void run_ecs_scene_tests()
         expect(&scene.world() == &world);
 
         world.killEntity(named);
-        const ECS::Entity reused = world.spawnEntity("Reused");
+        const ECS::Entity reused = metrov::spawnEntity(world, "Reused");
         expect(!scene.exists(heroId));
         expect(scene.name(heroId).empty());
         expect(scene.idLabel(heroId) == "No entity");
@@ -79,7 +80,7 @@ void run_ecs_scene_tests()
         expect(scene.name(id) == "Renamed");
         expect(!scene.rename(id, ""));
         const ObjectId bare = scene.id(world.spawnEntity());
-        expect(scene.rename(bare, "Named now")); // Adds an ECS::Name
+        expect(scene.rename(bare, "Named now")); // Adds an metrov::Name
         expect(scene.name(bare) == "Named now");
         expect(scene.setParent(id, HierarchyModel::InvalidId));
         expect(!scene.setParent(id, bare));
@@ -88,10 +89,10 @@ void run_ecs_scene_tests()
         expect(!scene.rename(id, "Gone"));
     };
 
-    "components: reflected ones with their fields, ECS::Name left out"_test = [] {
+    "components: reflected ones with their fields, metrov::Name left out"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ECS::Entity entity = world.spawnEntity("Thing");
+        const ECS::Entity entity = metrov::spawnEntity(world, "Thing");
         world.addComponent(entity, EdStats{});
         world.addComponent(entity, EdShape{});
         world.addComponent(entity, EdContainers{});
@@ -99,7 +100,7 @@ void run_ecs_scene_tests()
         const ObjectId id = scene.id(entity);
         const std::vector<ComponentInfo> components = scene.components(id);
         expect(components.size() == 3_u);
-        expect(component(components, "ECS::Name") == nullptr);
+        expect(component(components, "metrov::Name") == nullptr);
         expect(scene.components(HierarchyModel::InvalidId).empty());
 
         const ComponentInfo &stats = *component(components, "EdStats");
@@ -132,7 +133,7 @@ void run_ecs_scene_tests()
     "get and set: each kind of value, integers saturated to their type"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ECS::Entity entity = world.spawnEntity("Thing");
+        const ECS::Entity entity = metrov::spawnEntity(world, "Thing");
         world.addComponent(entity, EdStats{});
         world.addComponent(entity, EdShape{});
         const ObjectId id = scene.id(entity);
@@ -197,7 +198,7 @@ void run_ecs_scene_tests()
     "read-only summaries: containers, optionals, opaque values, characters"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ECS::Entity entity = world.spawnEntity("Thing");
+        const ECS::Entity entity = metrov::spawnEntity(world, "Thing");
         world.addComponent(entity, EdContainers{});
         const ObjectId id = scene.id(entity);
         expect(scene.get(id, "EdContainers", "path") == PropertyValue(std::string("0 elements")));
@@ -214,27 +215,27 @@ void run_ecs_scene_tests()
         expect(!scene.set(id, "EdContainers", "letter", std::string("y")));
     };
 
-    "add and remove components: reflected, default-constructible, not ECS::Name"_test = [] {
+    "add and remove components: reflected, default-constructible, not metrov::Name"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ECS::Entity entity = world.spawnEntity("Thing");
+        const ECS::Entity entity = metrov::spawnEntity(world, "Thing");
         const ObjectId id = scene.id(entity);
         const std::vector<std::string> addable = scene.addableComponents(id);
         expect(std::ranges::is_sorted(addable));
         expect(std::ranges::find(addable, "EdStats") != addable.end());
         expect(std::ranges::find(addable, "EdNoDefault") == addable.end());
-        expect(std::ranges::find(addable, "ECS::Name") == addable.end());
+        expect(std::ranges::find(addable, "metrov::Name") == addable.end());
         expect(scene.addableComponents(HierarchyModel::InvalidId).empty());
 
         expect(scene.addComponent(id, "EdStats"));
         expect(world.hasComponents<EdStats>(entity));
         expect(!scene.addComponent(id, "EdStats"));
-        expect(!scene.addComponent(id, "ECS::Name"));
+        expect(!scene.addComponent(id, "metrov::Name"));
         expect(!scene.addComponent(id, "Unknown"));
         expect(!scene.addComponent(HierarchyModel::InvalidId, "EdStats"));
         expect(scene.removeComponent(id, "EdStats"));
         expect(!scene.removeComponent(id, "EdStats"));
-        expect(!scene.removeComponent(id, "ECS::Name"));
+        expect(!scene.removeComponent(id, "metrov::Name"));
         expect(!scene.removeComponent(id, "Unknown"));
         expect(!scene.removeComponent(HierarchyModel::InvalidId, "EdStats"));
     };
@@ -242,7 +243,7 @@ void run_ecs_scene_tests()
     "a component constructor that throws is logged, not fatal"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ObjectId id = scene.id(world.spawnEntity("Thing"));
+        const ObjectId id = scene.id(metrov::spawnEntity(world, "Thing"));
         LogWatch log;
         EdFragile::failConstruct = true;
         expect(!scene.addComponent(id, "EdFragile"));
@@ -261,7 +262,7 @@ public:
     {
         for (auto [entity, stats] : world.view<EdStats>())
             stats.gold += 10;
-        world.spawnEntity("Spawned during play");
+        metrov::spawnEntity(world, "Spawned during play");
     }
     const std::string name() const override { return "ChaosSystem"; }
 };
@@ -276,10 +277,10 @@ void run_ecs_simulation_tests()
         systems.addSystem<ChaosSystem>(world);
         EcsSimulation simulation(world, systems);
 
-        const ECS::Entity hero = world.spawnEntity("Hero");
+        const ECS::Entity hero = metrov::spawnEntity(world, "Hero");
         world.addComponent(hero, EdStats{});
         world.addComponent(hero, EdShape{});
-        const ECS::Entity victim = world.spawnEntity("Victim");
+        const ECS::Entity victim = metrov::spawnEntity(world, "Victim");
         world.addComponent(victim, EdStats{});
         const std::size_t before = world.entityCount();
 
@@ -299,7 +300,7 @@ void run_ecs_simulation_tests()
         expect(!world.hasComponents<EdContainers>(hero));
         // The victim is back, with a new handle and its components.
         bool victimBack = false;
-        for (auto [entity, name] : world.view<ECS::Name>())
+        for (auto [entity, name] : world.view<metrov::Name>())
             if (name.value == "Victim")
                 victimBack = world.hasComponents<EdStats>(entity);
         expect(victimBack);
@@ -309,10 +310,10 @@ void run_ecs_simulation_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         EcsSimulation simulation(world, systems);
-        const ECS::Entity keeper = world.spawnEntity("Keeper");
+        const ECS::Entity keeper = metrov::spawnEntity(world, "Keeper");
         world.addComponent(keeper, EdMoveOnly{});
         world.addComponent(keeper, EdNoDefault{5});
-        const ECS::Entity lost = world.spawnEntity("Lost");
+        const ECS::Entity lost = metrov::spawnEntity(world, "Lost");
         world.addComponent(lost, EdMoveOnly{});
         LogWatch log;
 
@@ -331,7 +332,7 @@ void run_ecs_simulation_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         EcsSimulation simulation(world, systems);
-        const ECS::Entity entity = world.spawnEntity("Fragile");
+        const ECS::Entity entity = metrov::spawnEntity(world, "Fragile");
         world.addComponent(entity, EdFragile{});
 
         EdFragile::failCopy = true;
@@ -351,13 +352,13 @@ void run_ecs_simulation_tests()
     "EcsBackend: its description, its \"components\" command, reflection errors"_test = [] {
         ECS::Registry world;
         ECS::SystemManager systems;
-        world.spawnEntity("One");
+        metrov::spawnEntity(world, "One");
         LogWatch log;
         EcsBackend backend(world, systems);
         expect(backend.description().starts_with("Editing an ECS world: 1 entity, "));
         expect(backend.description().ends_with("0 systems"));
         systems.addSystem<ChaosSystem>(world);
-        world.spawnEntity("Two");
+        metrov::spawnEntity(world, "Two");
         expect(backend.description().find("2 entities") != std::string::npos);
         expect(backend.description().ends_with("1 system"));
         expect(backend.hierarchy().roots().size() == 2_u);

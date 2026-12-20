@@ -10,6 +10,7 @@
 #include "Serialization/Support/TestTypes.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using ECS::reflect::Ref;
 using serial::Report;
 using serial::serialize;

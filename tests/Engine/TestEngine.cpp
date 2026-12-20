@@ -17,6 +17,7 @@
 #include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     // A scene that pops itself after `frames` updates.

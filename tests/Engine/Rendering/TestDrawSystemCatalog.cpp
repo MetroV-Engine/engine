@@ -11,6 +11,7 @@
 #include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 // Draw systems of these tests only, with names nobody else uses: the catalog
 // is process-wide.

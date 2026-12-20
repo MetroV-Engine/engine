@@ -5,8 +5,10 @@
 #include "Engine/Serialization/Serialization.hpp"
 #include "Serialization/Support/Helpers.hpp"
 #include "Serialization/Support/TestTypes.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using serial::load;
 using serial::Report;
 using serial::serialize;
@@ -44,7 +46,7 @@ namespace {
     // A text that must be refused, and leave the world as it was.
     void expectRefused(const std::string& text, const std::string& errorPart = "") {
         ECS::Registry world;
-        world.spawnEntity("existing");
+        metrov::spawnEntity(world, "existing");
         Report report;
         expect(!load(world, text, &report));
         expect(!report.ok());
@@ -60,7 +62,7 @@ void run_load_world_tests() {
     "load creates the entities with their id and their components"_test = [] {
         ECS::Registry world;
         Report report;
-        const std::string text = worldText("[" + entity(A, R"({"sertest::Health":{"current":7,"max":9},"ECS::Name":{"value":"hero"}})") + "]");
+        const std::string text = worldText("[" + entity(A, R"({"sertest::Health":{"current":7,"max":9},"metrov::Name":{"value":"hero"}})") + "]");
 
         expect(load(world, text, &report));
 
@@ -71,7 +73,7 @@ void run_load_world_tests() {
         expect(world.isAlive(hero));
         expect(world.getComponent<Health>(hero).current == 7);
         expect(world.getComponent<Health>(hero).max == 9);
-        expect(world.getComponent<ECS::Name>(hero).value == "hero");
+        expect(world.getComponent<metrov::Name>(hero).value == "hero");
     };
 
     "load of an empty list does nothing"_test = [] {
@@ -90,16 +92,16 @@ void run_load_world_tests() {
 
     "load adds to the entities already in the world"_test = [] {
         ECS::Registry world;
-        const ECS::Entity existing = world.spawnEntity("existing");
+        const ECS::Entity existing = metrov::spawnEntity(world, "existing");
         expect(load(world, worldText("[" + entity(A) + "]")));
         expect(world.entityCount() == std::size_t{2});
         expect(world.isAlive(existing));
-        expect(world.getComponent<ECS::Name>(existing).value == "existing");
+        expect(world.getComponent<metrov::Name>(existing).value == "existing");
     };
 
     "a world reads back identical after save and load"_test = [] {
         ECS::Registry source;
-        const ECS::Entity a = source.spawnEntity("a");
+        const ECS::Entity a = metrov::spawnEntity(source, "a");
         source.addComponent(a, Uuid{uuid::generate()});
         source.addComponent(a, Health{1, 2});
         const ECS::Entity b = source.spawnEntity();
@@ -224,9 +226,9 @@ void run_load_world_tests() {
     "a Uuid among the components is ignored, the id of the entity wins"_test = [] {
         ECS::Registry world;
         Report report;
-        const std::string other = R"({"Uuid":{"high":1,"low":2}})";
+        const std::string other = R"({"metrov::Uuid":{"high":1,"low":2}})";
         expect(load(world, worldText("[" + entity(A, other) + "]"), &report));
-        expect(hasWarning(report, "Uuid"));
+        expect(hasWarning(report, "metrov::Uuid"));
         expect(world.getComponent<Uuid>(find(world, A)) == *uuid::fromString(A));
     };
 

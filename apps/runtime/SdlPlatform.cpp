@@ -3,6 +3,9 @@
 #include <SDL3/SDL.h>
 
 namespace runtime {
+    using metrov::PixelSize;
+    using metrov::PlatformEvents;
+
     std::unique_ptr<SdlPlatform> SdlPlatform::create(const std::string& title, uint32_t width, uint32_t height,
                                                      std::string* error) {
         const auto fail = [error](std::string message) {

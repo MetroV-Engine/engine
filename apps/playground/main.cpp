@@ -96,13 +96,13 @@ int main(int argc, char **argv)
         }
 
         // The textures and the font of the game, on the renderer: dies before it.
-        RenderService render(*renderer, tools::pathNextToExecutable("assets/"));
+        metrov::RenderService render(*renderer, tools::pathNextToExecutable("assets/"));
         if (!playground::setUpRendering(render))
             logger.warning("Playground", "No font: the HUD has no text");
 
         // The level, its systems and its draw systems come from the file; onEnter() creates the latter two.
         const std::string levelFile = tools::pathNextToExecutable("scenes/level.json");
-        const std::unique_ptr<DataScene> level = DataScene::fromFile(levelFile, "level");
+        const std::unique_ptr<metrov::DataScene> level = metrov::DataScene::fromFile(levelFile, "level");
         if (level == nullptr) {
             logger.error("Playground", "Cannot load " + levelFile + " (see the errors above)");
             return 1;

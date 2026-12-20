@@ -9,10 +9,10 @@
 
 // A scene that records what the SceneManager does to it, as "<name>:<event>"
 // lines in a log shared by every scene of a test.
-class RecordingScene : public Scene {
+class RecordingScene : public metrov::Scene {
     public:
         RecordingScene(std::string name, std::vector<std::string>& log)
-            : Scene(name), _log(log), _label(std::move(name)) {}
+            : metrov::Scene(name), _log(log), _label(std::move(name)) {}
 
         // Called at the end of update(): a test makes the scene pop itself,
         // stop the engine... from there. Must be the last thing update() does,
@@ -26,7 +26,7 @@ class RecordingScene : public Scene {
             ++updates;
             lastDt = dt;
             _log.push_back(_label + ":update");
-            Scene::update(dt);
+            metrov::Scene::update(dt);
             if (onUpdate)
                 onUpdate(dt);
         }

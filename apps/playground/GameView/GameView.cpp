@@ -38,7 +38,7 @@ bool held(const ImGuiKey a, const ImGuiKey b)
 
 } // namespace
 
-GameView::GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, RenderService &render, DrawPass &pass,
+GameView::GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, metrov::RenderService &render, metrov::DrawPass &pass,
     std::function<PlayState()> playState)
     : _world(world), _renderer(renderer), _render(render), _pass(pass), _playState(std::move(playState))
 {

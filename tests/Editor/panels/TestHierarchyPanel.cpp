@@ -10,6 +10,7 @@
 #include "scene/Simulation.hpp"
 #include "ui/DialogManager/DialogManager.hpp"
 #include "ui/NotificationManager/NotificationManager.hpp"
+#include "Engine/Components/Name.hpp"
 
 #include <cstdint>
 #include <string>
@@ -316,8 +317,8 @@ void run_hierarchy_panel_tests()
     "a flat ECS scene: no Create Child, no drag and drop; a deleted selection is cleared"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        world.spawnEntity("One");
-        const ECS::Entity two = world.spawnEntity("Two");
+        metrov::spawnEntity(world, "One");
+        const ECS::Entity two = metrov::spawnEntity(world, "Two");
         HierarchyFixture f(scene);
         f.focus = false;
         f.frame(2);

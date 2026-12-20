@@ -12,14 +12,14 @@ inline Json parseJson(const std::string& text) {
     return Json::parse(text);
 }
 
-inline bool hasWarning(const serial::Report& report, const std::string& part) {
+inline bool hasWarning(const metrov::serial::Report& report, const std::string& part) {
     for (const std::string& warning : report.warnings)
         if (warning.find(part) != std::string::npos)
             return true;
     return false;
 }
 
-inline bool hasError(const serial::Report& report, const std::string& part) {
+inline bool hasError(const metrov::serial::Report& report, const std::string& part) {
     for (const std::string& error : report.errors)
         if (error.find(part) != std::string::npos)
             return true;

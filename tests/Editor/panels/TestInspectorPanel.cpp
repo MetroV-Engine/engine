@@ -6,6 +6,7 @@
 #include "panels/InspectorPanel/InspectorPanel.hpp"
 #include "scene/DemoScene/DemoScene.hpp"
 #include "ui/NotificationManager/NotificationManager.hpp"
+#include "Engine/Components/Name.hpp"
 
 #include <string>
 #include <vector>
@@ -216,7 +217,7 @@ void run_inspector_panel_tests()
     "an ECS entity: every kind of field, read-only summaries, no components"_test = [] {
         ECS::Registry world;
         EcsScene scene(world);
-        const ECS::Entity entity = world.spawnEntity("Hero");
+        const ECS::Entity entity = metrov::spawnEntity(world, "Hero");
         world.addComponent(entity, EdStats{});
         world.addComponent(entity, EdShape{});
         world.addComponent(entity, EdContainers{});
@@ -244,7 +245,7 @@ void run_inspector_panel_tests()
         f.frame(3);
         expect(world.getComponent<EdStats>(entity).kind == EdKind::Boss);
 
-        const ECS::Entity bare = world.spawnEntity("Bare");
+        const ECS::Entity bare = metrov::spawnEntity(world, "Bare");
         f.selection.set(scene.id(bare));
         f.frame(2);
     };

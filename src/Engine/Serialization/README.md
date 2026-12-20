@@ -33,7 +33,7 @@ for (const std::string& warning : report.warnings) std::cerr << warning << "\n";
 An `ECS::Entity` handle only means something inside its Registry: after a
 reload its index, generation and WorldId are all different. Entities are
 therefore identified in the text by an `Uuid`, a component of the entity
-(reflected like `ECS::Name`). A reference between entities (a field of type
+(`metrov::Uuid`, reflected like `metrov::Name`). A reference between entities (a field of type
 `ECS::Entity`) is written as the Uuid of its target.
 
 - An entity without a Uuid gets a temporary one **in the text only**; the
@@ -61,7 +61,7 @@ therefore identified in the text by an `Uuid`, a component of the entity
     {
       "id": "3f2a9c1e-5b7d-4e08-9a41-c2d6e8f01b37",
       "components": {
-        "ECS::Name": { "value": "player" },
+        "metrov::Name": { "value": "player" },
         "Health": { "current": 75, "max": 100 },
         "Follow": { "target": "9d41b0c7-2e6f-4a13-8c55-1f7a3b9e4d20" }
       }

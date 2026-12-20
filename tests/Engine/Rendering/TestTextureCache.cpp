@@ -10,6 +10,7 @@
 #include "Support/SpyRenderer.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     static_assert(!std::is_copy_constructible_v<TextureCache>, "a cache owns textures: not copyable");

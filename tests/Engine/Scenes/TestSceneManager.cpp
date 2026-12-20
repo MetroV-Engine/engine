@@ -7,6 +7,7 @@
 #include "Support/RecordingScene.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     std::unique_ptr<RecordingScene> make(const std::string& name, Log& log) {

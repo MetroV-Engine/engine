@@ -69,8 +69,8 @@ struct Health { int current = 100; int max = 100; };
 ### Entities
 
 ```cpp
-ECS::Entity player = world.spawnEntity("player");   // named: gets an ECS::Name component
-ECS::Entity bullet = world.spawnEntity();           // unnamed: most entities don't need a name
+ECS::Entity player = world.spawnEntity();
+ECS::Entity bullet = world.spawnEntity();
 
 world.killEntity(bullet);                           // destroys it and all its components
 
@@ -81,6 +81,10 @@ world.entityCount();      // 1
 An `Entity` is a small handle (an index and a generation). When an entity is
 killed, its index is reused later with a new generation, so an old handle is
 never mistaken for the new entity.
+
+A display name is not an ECS concern: the engine adds one as a component
+(`metrov::Name`, `metrov::spawnEntity(world, "player")`, see
+`src/Engine/Components/Name.hpp`).
 
 ### Components
 
@@ -94,9 +98,6 @@ health.current -= 10;
 if (world.hasComponents<Position, Velocity>(player)) { /* ... */ }
 
 world.removeComponent<Velocity>(player);
-
-// The name is a regular component
-world.getComponent<ECS::Name>(player).value = "hero";
 ```
 
 Adding a component the entity already has replaces it. `getComponent` throws
@@ -261,7 +262,7 @@ world.runDeferred([&] {
     for (auto [entity, health] : world.view<Health>()) {
         if (health.current <= 0) {
             world.killEntity(entity);           // queued
-            world.spawnEntity("loot");          // queued
+            world.spawnEntity();                // queued
         }
     }
 });                                             // applied here
@@ -326,12 +327,12 @@ int main() {
     ECS::Registry world;
     world.setResource<Time>(Time{0.5});
 
-    const ECS::Entity player = world.spawnEntity("player");
+    const ECS::Entity player = world.spawnEntity();
     world.addComponent(player, Position{0, 0});
     world.addComponent(player, Velocity{2, 0});
     world.emplaceComponent<Health>(player, 100);
 
-    const ECS::Entity enemy = world.spawnEntity("enemy");
+    const ECS::Entity enemy = world.spawnEntity();
     world.emplaceComponent<Health>(enemy, 0);
 
     ECS::SystemManager systems;
@@ -378,7 +379,7 @@ int main() {
 | Folder | Content |
 | --- | --- |
 | [Core/](Core/) | [Registry.hpp](Core/Registry.hpp) (the world) and [CommandBuffer.hpp](Core/CommandBuffer.hpp) (deferred changes) |
-| [Core/Entity/](Core/Entity/) | `Entity`, `EntityManager` (entity lifecycle), `EntityList`, `Name` |
+| [Core/Entity/](Core/Entity/) | `Entity`, `EntityManager` (entity lifecycle), `EntityList` |
 | [Core/Component/](Core/Component/) | `ComponentStorage` (one dense array per type), `ComponentStore` (all of them), `SignatureTable` (which entity has which component) |
 | [Core/Query/](Core/Query/) | `View` and the `Zipper` that walks several arrays at once |
 | [Core/Resource/](Core/Resource/) | `ResourceStore` |

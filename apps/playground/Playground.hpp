@@ -47,7 +47,7 @@ constexpr gfx::Color Background = gfx::fromHex(0x181A20FF);
 
 // The game's look on the host's RenderService: the HUD's font (DejaVuSans.ttf of its assets) and the clear colour.
 // Returns false when the font cannot be loaded (logged; the HUD then has no text).
-inline bool setUpRendering(RenderService &render)
+inline bool setUpRendering(metrov::RenderService &render)
 {
     render.setClearColor(Background);
     return render.loadFont("DejaVuSans.ttf", FontPixelHeight);
@@ -55,10 +55,10 @@ inline bool setUpRendering(RenderService &render)
 
 // No service of its own: PlayerSystem creates its InputState resource (keyboard input becomes an engine service
 // with #124). When the host draws, it sets up the host's RenderService; it never creates a renderer.
-inline void install(Engine &engine)
+inline void install(metrov::Engine &engine)
 {
-    if (engine.services().has<RenderService>())
-        setUpRendering(engine.services().get<RenderService>());
+    if (engine.services().has<metrov::RenderService>())
+        setUpRendering(engine.services().get<metrov::RenderService>());
 }
 
 }

@@ -4,6 +4,11 @@ The runtime library of a game (`engine_core`): the main loop, the scenes, and
 how they are drawn through the renderer (`engine_render`). No editor, no
 ImGui, no window. The editor (`engine_editor`) and the executables link it.
 
+Everything here is in the namespace `metrov` (the serialization in
+`metrov::serial`); the examples below leave the prefix out, as a game file
+with `using namespace metrov;` would. The names of the engine's reflected
+types are keys of the scene files: `"metrov::Name"`, `"metrov::Uuid"`.
+
 | File | Content |
 | --- | --- |
 | `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (polls the platform, then calls `step` then `render`, until `stop()`, a quit request or no scene is left), `setPlatform(platform)`, `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
@@ -20,6 +25,7 @@ ImGui, no window. The editor (`engine_editor`) and the executables link it.
 | `Rendering/IDrawSystem.hpp` | `IDrawSystem`: draws part of a world (`draw(registry, render)`, `name()`) |
 | `Rendering/DrawSystemCatalog.hpp` | `DrawSystemCatalog` and `E_DRAW_SYSTEM`: the draw systems that can be created by name |
 | `Rendering/DrawPass.hpp/.cpp` | `DrawPass`: draw systems created by name, called in order on a registry |
+| `Components/Name.hpp` | `Name`: optional display name of an entity, as a component; `spawnEntity(registry, name)` and `displayName(registry, entity)` (its Name, or "Entity <index>"). Not part of the ECS: a name is for people, not for the ECS |
 | `Components/Uuid.hpp` | `Uuid`: persistent identity of an entity, and its reflection (in the header, so that including it registers the type) |
 | `Serialization/` | Saves and loads a world or a reflected value as text: see [Serialization/README.md](Serialization/README.md) |
 
@@ -269,7 +275,7 @@ A game is the code its scene files need: components (`E_REFLECT`), systems
 with `E_GAME`, before `main`:
 
 ```cpp
-namespace demo { inline void install(Engine& engine) { engine.addService<Terminal>(); } }
+namespace demo { inline void install(metrov::Engine& engine) { engine.addService<Terminal>(); } }
 E_GAME(demo, demo::install)
 ```
 

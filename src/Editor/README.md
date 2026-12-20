@@ -95,9 +95,9 @@ int main() {
 
 What the editor then does with the world:
 
-- **Hierarchy**: every live entity, labelled by its `ECS::Name` (or
+- **Hierarchy**: every live entity, labelled by its `metrov::Name` (or
   `Entity <index>`). Create spawns a named entity, Delete kills it, Rename
-  sets its `ECS::Name`.
+  sets its `metrov::Name`.
 - **Inspector**: the entity's components whose type is reflected, read and
   written through `world.inspect()` and `Ref`. `bool`, integers (clamped to
   their range), `float` / `double`, `std::string` and enums (as their integer

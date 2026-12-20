@@ -38,14 +38,14 @@ int main(int argc, char** argv)
     }
 
     // Loaded first: whether it draws decides whether a window is needed.
-    std::unique_ptr<DataScene> scene = DataScene::fromFile(options.scene, "main");
+    std::unique_ptr<metrov::DataScene> scene = metrov::DataScene::fromFile(options.scene, "main");
     if (!scene) {
         std::fprintf(stderr, "Cannot run '%s' (see the errors above).\n", options.scene.c_str());
         return 1;
     }
     bool loadedWithErrors = !scene->loadReport().ok();
     scene->setReportHandler(
-        [&loadedWithErrors](const std::string&, const serial::Report& report) { loadedWithErrors = !report.ok(); });
+        [&loadedWithErrors](const std::string&, const metrov::serial::Report& report) { loadedWithErrors = !report.ok(); });
 
     // Declared before the engine, so destroyed after it: its services
     // (RenderService) borrow the renderer, which draws in the window.
@@ -62,7 +62,7 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "%s\n", error.c_str());
             return 1;
         }
-        const PixelSize size = platform->pixelSize();
+        const metrov::PixelSize size = platform->pixelSize();
         renderer = gfx::makeRenderer(options.backend, platform->window(), size.width, size.height);
         if (!renderer) {
             std::fprintf(stderr, "Cannot create the renderer (see the errors above).\n");
@@ -70,18 +70,18 @@ int main(int argc, char** argv)
         }
     }
 
-    Engine engine;
+    metrov::Engine engine;
     engine.init();
     engine.setTargetFrameRate(options.fps);
     if (renderer) {
-        const PixelSize size = platform->pixelSize();
-        engine.addService<RenderService>(*renderer, tools::pathNextToExecutable("assets/")).resize(size.width, size.height);
+        const metrov::PixelSize size = platform->pixelSize();
+        engine.addService<metrov::RenderService>(*renderer, tools::pathNextToExecutable("assets/")).resize(size.width, size.height);
         engine.setPlatform(platform.get());
     }
     // The games prepare the engine (their services). Which games are there
     // is decided by what is linked into the program, not by this code.
     try {
-        GameCatalog::instance().installAll(engine);
+        metrov::GameCatalog::instance().installAll(engine);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "A game failed to install: %s\n", error.what());
         engine.shutdown();

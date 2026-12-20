@@ -3,6 +3,7 @@
 #include "Engine/Services/QuitRequest.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 void run_quit_request_tests() {
     "a new QuitRequest is not requested"_test = [] {

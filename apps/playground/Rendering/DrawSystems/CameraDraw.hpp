@@ -30,10 +30,10 @@ namespace playground {
 std::optional<gfx::Camera2D> findCamera(ECS::Registry &world);
 
 // Sets the camera found by findCamera(); leaves the renderer's camera as it is without one.
-class CameraDraw final : public IDrawSystem
+class CameraDraw final : public metrov::IDrawSystem
 {
 public:
-    void draw(ECS::Registry &world, RenderService &render) override;
+    void draw(ECS::Registry &world, metrov::RenderService &render) override;
     std::string name() const override { return "playground::CameraDraw"; }
 };
 

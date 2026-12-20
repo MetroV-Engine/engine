@@ -9,6 +9,7 @@
 #include "Engine/Game/GameCatalog.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 // The catalog is process-wide: every test uses names of its own, prefixed
 // with "gctest", so the tests do not depend on each other.

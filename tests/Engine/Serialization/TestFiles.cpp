@@ -8,8 +8,10 @@
 #include "Engine/Serialization/Serialization.hpp"
 #include "Serialization/Support/Helpers.hpp"
 #include "Serialization/Support/TestTypes.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using serial::loadFile;
 using serial::Report;
 using serial::saveFile;
@@ -41,7 +43,7 @@ namespace {
     }
 
     void makeWorld(ECS::Registry& world) {
-        const ECS::Entity entity = world.spawnEntity("saved");
+        const ECS::Entity entity = metrov::spawnEntity(world, "saved");
         world.addComponent(entity, Uuid{uuid::generate()});
         world.addComponent(entity, Health{11, 22});
     }
@@ -272,7 +274,7 @@ void run_file_tests() {
     "saveFile with assignMissingUuids writes the same file every time"_test = [] {
         TempDir dir;
         ECS::Registry world;
-        world.spawnEntity("scenery");
+        metrov::spawnEntity(world, "scenery");
         serial::SaveOptions options;
         options.assignMissingUuids = true;
 
