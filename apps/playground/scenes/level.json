@@ -14,7 +14,7 @@
     {
       "id": "6c0ee4a1-c732-4c75-a275-7f07a09db15d",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Sky"
         },
         "playground::GradientBackground": {
@@ -43,7 +43,7 @@
     {
       "id": "fb12ff56-62ac-4c91-8386-a29b5fe8a614",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Sun glow"
         },
         "playground::CircleShape": {
@@ -70,7 +70,7 @@
     {
       "id": "3f28214e-e366-4591-ae83-39379f38cb15",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Sun"
         },
         "playground::CircleShape": {
@@ -97,7 +97,7 @@
     {
       "id": "4c110d48-5809-4df2-9678-3f29e6134a94",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Far hills"
         },
         "playground::PolygonShape": {
@@ -295,7 +295,7 @@
     {
       "id": "9bf7aa2b-055c-406d-aba6-1030b370fae0",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Near hills"
         },
         "playground::PolygonShape": {
@@ -493,7 +493,7 @@
     {
       "id": "002309b6-5fd3-4f8f-9547-d951bfc33975",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Ground"
         },
         "playground::RectShape": {
@@ -523,7 +523,7 @@
     {
       "id": "4717039f-7302-4f72-8920-383c090982c3",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 1"
         },
         "playground::RectShape": {
@@ -553,7 +553,7 @@
     {
       "id": "fad47d16-23e7-4377-9a25-678fe0690937",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 2"
         },
         "playground::RectShape": {
@@ -583,7 +583,7 @@
     {
       "id": "3bee000b-5e46-4753-83bd-3fd451fc0a60",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 3"
         },
         "playground::RectShape": {
@@ -613,7 +613,7 @@
     {
       "id": "7038dddc-b60e-4f13-b633-5a259ceed2da",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 4"
         },
         "playground::RectShape": {
@@ -643,7 +643,7 @@
     {
       "id": "c841cc94-a743-4ddd-b441-105c33506118",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 5"
         },
         "playground::RectShape": {
@@ -673,7 +673,7 @@
     {
       "id": "9f683354-b836-4ed6-9ddc-439b9cdab3af",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 6"
         },
         "playground::RectShape": {
@@ -703,7 +703,7 @@
     {
       "id": "30be4d5e-b9a1-46dc-b678-d041260ab6d9",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 7"
         },
         "playground::RectShape": {
@@ -733,7 +733,7 @@
     {
       "id": "6fc51ff0-f940-45e4-a89a-4509a478a076",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Platform 8"
         },
         "playground::RectShape": {
@@ -763,7 +763,7 @@
     {
       "id": "4d9454f9-14f8-4735-953b-997f93f5ac51",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 1.1"
         },
         "playground::CircleShape": {
@@ -790,7 +790,7 @@
     {
       "id": "391ca7d8-4e1b-4dec-ba33-5765442dde49",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 1.2"
         },
         "playground::CircleShape": {
@@ -817,7 +817,7 @@
     {
       "id": "fb27091a-18a1-4a2c-8899-92dba01ad13b",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 1.3"
         },
         "playground::CircleShape": {
@@ -844,7 +844,7 @@
     {
       "id": "fc1d3f3b-3164-44a9-8cfb-b2f1bac355a5",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 2.1"
         },
         "playground::CircleShape": {
@@ -871,7 +871,7 @@
     {
       "id": "4dc790f7-a1d4-45d2-bb18-daa983686128",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 2.2"
         },
         "playground::CircleShape": {
@@ -898,7 +898,7 @@
     {
       "id": "af7a7263-1897-45b8-ad35-70f593545a6d",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 2.3"
         },
         "playground::CircleShape": {
@@ -925,7 +925,7 @@
     {
       "id": "9d01eff2-3e6a-4a99-a2b2-479e41a95885",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 3.1"
         },
         "playground::CircleShape": {
@@ -952,7 +952,7 @@
     {
       "id": "3196cf36-f998-41f4-92d1-6288d05e8adc",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 3.2"
         },
         "playground::CircleShape": {
@@ -979,7 +979,7 @@
     {
       "id": "f3d769a3-5ece-4398-b37a-6f797185f7dc",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 3.3"
         },
         "playground::CircleShape": {
@@ -1006,7 +1006,7 @@
     {
       "id": "712750f8-d453-40b8-8d9a-4652f5ce1340",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 4.1"
         },
         "playground::CircleShape": {
@@ -1033,7 +1033,7 @@
     {
       "id": "384dbfd5-63b0-4356-bdd9-15e3084e82e4",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 4.2"
         },
         "playground::CircleShape": {
@@ -1060,7 +1060,7 @@
     {
       "id": "3c57a0d0-28dd-430e-8211-cfc621fc971a",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bush 4.3"
         },
         "playground::CircleShape": {
@@ -1087,7 +1087,7 @@
     {
       "id": "91be4bcb-e395-4be4-b063-8f3136bc4d3d",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Bull"
         },
         "playground::Animator": {
@@ -1158,7 +1158,7 @@
     {
       "id": "ed6f14ce-ff98-4d47-b1d5-7ac9f81f19d6",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "Camera"
         },
         "playground::Camera": {
@@ -1177,7 +1177,7 @@
     {
       "id": "a33ec710-ff87-4a18-b0c2-d285af42ff2f",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "HUD bar"
         },
         "playground::RectShape": {
@@ -1207,7 +1207,7 @@
     {
       "id": "f3336a6d-b7d5-44cd-a7c7-fa349a3ae0ef",
       "components": {
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "HUD text"
         },
         "playground::HudText": {

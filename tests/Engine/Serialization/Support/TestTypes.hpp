@@ -54,7 +54,7 @@ namespace sertest {
     };
 
     struct Owner {
-        Uuid asset;
+        metrov::Uuid asset;
     };
 
     struct Blob {   // not reflected: Opaque
@@ -124,7 +124,7 @@ E_REFLECT(sertest::Link)
 E_END
 
 E_REFLECT(sertest::Owner)
-    E_FIELD(asset, Uuid)
+    E_FIELD(asset, metrov::Uuid)
 E_END
 
 E_REFLECT(sertest::WithBlob)

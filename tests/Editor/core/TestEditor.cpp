@@ -7,6 +7,7 @@
 #include "scene/ViewportView.hpp"
 
 #include "ECS/ECS.hpp"
+#include "Engine/Components/Name.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -138,7 +139,7 @@ void run_editor_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         systems.addSystem<GoldSystem>(world);
-        const ECS::Entity hero = world.spawnEntity("Hero");
+        const ECS::Entity hero = metrov::spawnEntity(world, "Hero");
         world.addComponent(hero, EdStats{});
         Gui gui;
         Editor editor(gui, world, systems);
@@ -198,7 +199,7 @@ void run_editor_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         systems.addSystem<GoldSystem>(world);
-        const ECS::Entity hero = world.spawnEntity("Hero");
+        const ECS::Entity hero = metrov::spawnEntity(world, "Hero");
         world.addComponent(hero, EdStats{});
         Gui gui;
         Editor editor(gui, world, systems);
@@ -276,7 +277,7 @@ void run_editor_tests()
         // Play changed the gold, Stop put it back.
         expect(world.getComponent<EdStats>(hero).gold == 0);
         bool playerCreated = false;
-        for (auto [entity, name] : world.view<ECS::Name>())
+        for (auto [entity, name] : world.view<metrov::Name>())
             playerCreated |= name.value == "Player";
         expect(!playerCreated); // Created, then deleted from the Edit menu
     };

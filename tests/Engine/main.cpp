@@ -7,6 +7,7 @@ void run_engine_tests();
 void run_data_scene_tests();
 void run_game_catalog_tests();
 void run_uuid_tests();
+void run_name_tests();
 void run_serialize_value_tests();
 void run_load_value_tests();
 void run_load_value_range_tests();
@@ -30,6 +31,7 @@ int main()
     run_data_scene_tests();
     run_game_catalog_tests();
     run_uuid_tests();
+    run_name_tests();
     run_serialize_value_tests();
     run_load_value_tests();
     run_load_value_range_tests();

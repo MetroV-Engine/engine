@@ -18,7 +18,7 @@
  */
 namespace demo {
     /** @brief Adds the demo's services to the engine: the terminal it draws on and reads keys from. */
-    inline void install(Engine& engine) {
+    inline void install(metrov::Engine& engine) {
         engine.addService<Terminal>();
     }
 }

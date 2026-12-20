@@ -16,7 +16,7 @@ namespace drawtest {
     struct DrawLog {
         static inline std::vector<std::string> calls;          // names, in call order
         static inline std::vector<ECS::Registry*> worlds;     // the world of each call
-        static inline std::vector<RenderService*> services;  // the service of each call
+        static inline std::vector<metrov::RenderService*> services;  // the service of each call
 
         static void clear() {
             calls.clear();
@@ -28,9 +28,9 @@ namespace drawtest {
     // Logs the call and draws a rect whose x is `X`, so that the order also
     // shows in the renderer.
     template<int X>
-    class Recorder : public IDrawSystem {
+    class Recorder : public metrov::IDrawSystem {
         public:
-            void draw(ECS::Registry& world, RenderService& render) override {
+            void draw(ECS::Registry& world, metrov::RenderService& render) override {
                 DrawLog::calls.push_back(name());
                 DrawLog::worlds.push_back(&world);
                 DrawLog::services.push_back(&render);
@@ -49,18 +49,18 @@ namespace drawtest {
     };
 
     // Sets the camera to center (10, 20), zoom 3.
-    class CameraSetter : public IDrawSystem {
+    class CameraSetter : public metrov::IDrawSystem {
         public:
-            void draw(ECS::Registry&, RenderService& render) override {
+            void draw(ECS::Registry&, metrov::RenderService& render) override {
                 render.renderer().setCamera(gfx::Camera2D{gfx::Vec2{10.0f, 20.0f}, 3.0f});
             }
             std::string name() const override { return "drawtest::CameraSetter"; }
     };
 
     // Throws from draw().
-    class Throwing : public IDrawSystem {
+    class Throwing : public metrov::IDrawSystem {
         public:
-            void draw(ECS::Registry&, RenderService&) override { throw std::runtime_error("draw failed"); }
+            void draw(ECS::Registry&, metrov::RenderService&) override { throw std::runtime_error("draw failed"); }
             std::string name() const override { return "drawtest::Throwing"; }
     };
 }

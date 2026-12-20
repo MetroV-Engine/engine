@@ -15,6 +15,7 @@
 #include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using drawtest::DrawLog;
 
 namespace {

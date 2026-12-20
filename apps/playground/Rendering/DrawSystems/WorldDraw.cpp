@@ -97,7 +97,7 @@ void drawRects(ECS::Registry &world, gfx::IRenderer &renderer, const DrawLayer l
     }
 }
 
-void drawSprites(ECS::Registry &world, gfx::IRenderer &renderer, TextureCache &textures, const DrawLayer layer)
+void drawSprites(ECS::Registry &world, gfx::IRenderer &renderer, metrov::TextureCache &textures, const DrawLayer layer)
 {
     for (auto [entity, transform, sprite] : world.view<Transform, Sprite>()) {
         if (sprite.layer != layer)
@@ -136,10 +136,10 @@ void drawHudTexts(ECS::Registry &world, gfx::IRenderer &renderer, const gfx::Fon
 
 } // namespace
 
-void WorldDraw::draw(ECS::Registry &world, RenderService &render)
+void WorldDraw::draw(ECS::Registry &world, metrov::RenderService &render)
 {
     gfx::IRenderer &renderer = render.renderer();
-    TextureCache &textures = render.textures();
+    metrov::TextureCache &textures = render.textures();
     const gfx::Vec2 viewport = render.viewport();
     // Within a layer submission order decides: circles under polygons under rects under sprites.
     drawGradients(world, renderer, viewport);

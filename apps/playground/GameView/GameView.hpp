@@ -34,7 +34,7 @@ class GameView
 {
 public:
     // Everything passed in must outlive the view; render draws on renderer, pass draws the world.
-    GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, RenderService &render, DrawPass &pass,
+    GameView(ECS::Registry &world, gfx::IOffscreenRenderer &renderer, metrov::RenderService &render, metrov::DrawPass &pass,
         std::function<PlayState()> playState);
 
     // Returns where the world landed in the panel, for the editor's mouse tools.
@@ -46,8 +46,8 @@ private:
 
     ECS::Registry &_world;
     gfx::IOffscreenRenderer &_renderer;
-    RenderService &_render;
-    DrawPass &_pass;
+    metrov::RenderService &_render;
+    metrov::DrawPass &_pass;
     std::function<PlayState()> _playState;
     gfx::Camera2D _viewCamera;
     PlayState _lastState = PlayState::Stopped;

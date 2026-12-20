@@ -9,6 +9,8 @@
 
 using namespace boost::ut;
 using runtime::SdlPlatform;
+using metrov::PixelSize;
+using metrov::PlatformEvents;
 
 namespace {
     // Headless: SDL's dummy video driver opens windows without a display.

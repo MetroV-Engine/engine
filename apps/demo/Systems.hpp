@@ -55,9 +55,9 @@ namespace demo {
     class InputSystem : public ECS::ISystem {
         public:
             void update(ECS::Registry& world, double) override {
-                if (!hasService<Terminal>(world))
+                if (!metrov::hasService<Terminal>(world))
                     return;   // no terminal (editor's Play): no input
-                Terminal& terminal = getService<Terminal>(world);
+                Terminal& terminal = metrov::getService<Terminal>(world);
                 int dx = 0;
                 int dy = 0;
                 for (int key = terminal.readKey(); key != ERR; key = terminal.readKey()) {
@@ -67,8 +67,8 @@ namespace demo {
                         case KEY_LEFT: case 'a': case 'q': dx = -1; dy = 0; break;
                         case KEY_RIGHT: case 'd': dx = 1; dy = 0; break;
                         case QuitKey: case CtrlC:
-                            if (hasService<QuitRequest>(world))
-                                getService<QuitRequest>(world).request();
+                            if (metrov::hasService<metrov::QuitRequest>(world))
+                                metrov::getService<metrov::QuitRequest>(world).request();
                             break;
                         default: break;
                     }
@@ -138,9 +138,9 @@ namespace demo {
     class RenderSystem : public ECS::ISystem {
         public:
             void update(ECS::Registry& world, double) override {
-                if (!hasService<Terminal>(world))
+                if (!metrov::hasService<Terminal>(world))
                     return;   // no terminal: nothing to draw on
-                getService<Terminal>(world).start();
+                metrov::getService<Terminal>(world).start();
                 erase();
                 // Drawn in this order, each one over the previous: goals, walls, boxes, player.
                 draw<Goal>(world, '.');

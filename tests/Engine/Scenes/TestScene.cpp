@@ -11,6 +11,7 @@
 #include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     static_assert(!std::is_copy_constructible_v<Scene>, "a scene owns a world: not copyable");

@@ -28,7 +28,7 @@ std::optional<gfx::Camera2D> findCamera(ECS::Registry &world)
     return std::nullopt;
 }
 
-void CameraDraw::draw(ECS::Registry &world, RenderService &render)
+void CameraDraw::draw(ECS::Registry &world, metrov::RenderService &render)
 {
     if (const std::optional<gfx::Camera2D> camera = findCamera(world))
         render.renderer().setCamera(*camera);

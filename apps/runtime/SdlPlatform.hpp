@@ -17,7 +17,7 @@ namespace runtime {
      * Starts SDL's video when created and stops it when destroyed: anything
      * drawing in the window (the renderer) must be destroyed first.
      */
-    class SdlPlatform final : public IPlatform {
+    class SdlPlatform final : public metrov::IPlatform {
         public:
             /**
              * @brief Opens a resizable window of width x height.
@@ -32,13 +32,13 @@ namespace runtime {
             SdlPlatform& operator=(const SdlPlatform&) = delete;
 
             /** @brief Reads SDL's pending events: SDL_EVENT_QUIT and the window's pixel size changes. */
-            PlatformEvents pollEvents() override;
+            metrov::PlatformEvents pollEvents() override;
 
             /** @brief The window, for gfx::makeRenderer. */
             SDL_Window* window() const { return _window; }
 
             /** @brief The window's drawable size in pixels (may differ from its size on a high-density screen). */
-            PixelSize pixelSize() const;
+            metrov::PixelSize pixelSize() const;
 
         private:
             SdlPlatform() = default;

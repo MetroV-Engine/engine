@@ -12,6 +12,7 @@
 #include "Support/SpyRenderer.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     static_assert(!std::is_copy_constructible_v<RenderService>, "a service owns textures: not copyable");

@@ -15,7 +15,7 @@
           "x": 6,
           "y": 4
         },
-        "ECS::Name": {
+        "metrov::Name": {
           "value": "player"
         },
         "demo::Player": {},

@@ -15,7 +15,7 @@
  * These functions are the whole public surface. How the text is produced
  * (JSON today) and with which library is private to this module.
  */
-namespace serial {
+namespace metrov::serial {
     /** @brief Version of the world format written by serialize(). */
     inline constexpr int FormatVersion = 1;
 

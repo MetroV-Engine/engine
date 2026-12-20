@@ -23,6 +23,7 @@
 #include "scene/DemoScene/DemoScene.hpp"
 #include "scene/LevelFile/LevelFile.hpp"
 #include "scene/LevelManager/LevelManager.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
 
@@ -94,16 +95,16 @@ void run_level_tests()
 {
     "a level read back gives the same ECS world"_test = [] {
         ECS::Registry source;
-        const ECS::Entity hero = source.spawnEntity("Hero");
+        const ECS::Entity hero = metrov::spawnEntity(source, "Hero");
         source.addComponent(hero, LevelThing{{12.5f, -3}, {0.1f, 0.2f, 0.3f, 0.4f}, LevelTeam::Blue, false, "say \"hi\"\nback\\slash",
                                       {2.75f, 7}, {9}});
         source.addComponent(hero, LevelTag{});
-        source.spawnEntity("Empty");
+        metrov::spawnEntity(source, "Empty");
         EcsScene sourceScene(source);
         const std::string text = LevelFile::write(sourceScene, sourceScene);
 
         ECS::Registry target;
-        target.spawnEntity("Replaced");
+        metrov::spawnEntity(target, "Replaced");
         EcsScene targetScene(target);
         const std::vector<std::string> problems = LevelFile::read(text, targetScene, targetScene);
 
@@ -133,7 +134,7 @@ void run_level_tests()
 
     "an invalid level leaves the scene untouched"_test = [] {
         ECS::Registry world;
-        world.spawnEntity("Kept");
+        metrov::spawnEntity(world, "Kept");
         EcsScene scene(world);
 
         const std::vector<std::string> invalid{
@@ -182,18 +183,18 @@ void run_level_tests()
         ECS::Registry world;
         EcsScene scene(world);
         LevelManager levels(scene, scene);
-        world.spawnEntity("Before");
+        metrov::spawnEntity(world, "Before");
         expect(levels.hasUnsavedChanges()) << "a scene that is in no level";
 
         levels.create("first");
         expect(rootNames(scene).empty()) << "a new level is empty";
         expect(levels.current() == std::string("first") && !levels.hasUnsavedChanges());
-        world.spawnEntity("Hero");
+        metrov::spawnEntity(world, "Hero");
         expect(levels.hasUnsavedChanges());
         levels.save();
         expect(!levels.hasUnsavedChanges());
 
-        world.spawnEntity("Box");
+        metrov::spawnEntity(world, "Box");
         levels.saveAs("second");
         expect(levels.list() == std::vector<std::string>{"first", "second"});
         expect(levels.current() == std::string("second"));
@@ -223,7 +224,7 @@ void run_level_tests()
         for (const std::string &name : {"", "two words", "../outside", "dot.ted"})
             expect(refused([&] { levels.create(name); })) << name;
         levels.create("kept");
-        world.spawnEntity("Unsaved");
+        metrov::spawnEntity(world, "Unsaved");
         expect(refused([&] { levels.create("kept"); })) << "already exists";
         expect(refused([&] { levels.saveAs("kept"); })) << "already exists";
         expect(refused([&] { levels.open("missing"); }));
@@ -240,7 +241,7 @@ void run_level_tests()
     "a level that cannot be created leaves the scene as it was"_test = [] {
         FreshWorkingDirectory directory;
         ECS::Registry world;
-        world.spawnEntity("Unsaved");
+        metrov::spawnEntity(world, "Unsaved");
         EcsScene scene(world);
         std::ofstream("levels") << "a file where the folder should be";
         LevelManager levels(scene, scene);
