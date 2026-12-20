@@ -1,0 +1,47 @@
+# Runtime
+
+The program that runs a game without the editor: it loads a scene file and
+runs it with the engine. It names no game: it runs every game linked into it
+(the `GameCatalog`, see `src/Engine/README.md`), chosen in its
+`CMakeLists.txt`. Later it will load games from shared libraries instead.
+
+```sh
+cmake --preset all
+cmake --build --preset all --target runtime
+./build/all/runtime apps/playground/scenes/level.json   # a window
+./build/all/runtime apps/demo/scenes/sokoban.json       # the terminal
+```
+
+```
+runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
+
+  --fps N              Frames per second (default 60, 0: as fast as possible)
+  --backend=sdl|bgfx   What draws in the window (default sdl)
+  --size WxH           Size of the window, in pixels (default 1280x720)
+  --help, -h           Show this help
+```
+
+- **A window only for a scene that draws.** A scene file that lists
+  `"drawSystems"` gets a window, a renderer drawing in it and a
+  `RenderService`; the others (the Sokoban, drawn in its terminal) run without
+  one. `--backend` and `--size` only apply to a window.
+- **bgfx** needs a build with it (`cmake --preset bgfx`); otherwise
+  `--backend=bgfx` stops with an error.
+- **Quitting.** Closing the window or Ctrl+C (the platform), or the game
+  through the engine's `QuitRequest` service; the run also ends when no
+  scene is left.
+- **Assets.** Each game linked in gives its folder of assets (the
+  `METROV_ASSETS_DIR` property of its target); the build copies it into
+  `assets/` next to the runtime, where the `RenderService` looks.
+- **Exit code.** 0 after a normal run; 1 when the scene file cannot be
+  loaded, the window or renderer cannot be created, or a game fails to
+  install; 2 for an invalid command line.
+
+| File | Content |
+| --- | --- |
+| `main.cpp` | Reads the options, loads the scene, opens the window if it draws, installs the games, runs the engine |
+| `Options.hpp/.cpp` | The command line (`parseOptions`, `usage`) |
+| `SdlPlatform.hpp/.cpp` | The window (SDL3), as the engine's `IPlatform`: quit and resize events |
+
+Options and SdlPlatform form the `runtime_host` library, tested in
+`tests/Runtime` (SDL's dummy video driver: no display needed).

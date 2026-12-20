@@ -3,8 +3,10 @@
 #include <iostream>
 #include <utility>
 
+#include "Engine/Platform/IPlatform.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
+#include "Engine/Services/QuitRequest.hpp"
 #include "Engine/Services/Services.hpp"
 
 /**
@@ -16,7 +18,9 @@
  *
  * The engine never creates a renderer, a window or a graphics context: the
  * host creates its gfx::IRenderer and gives it to a RenderService. Without a
- * RenderService, nothing is drawn and the game runs headless.
+ * RenderService, nothing is drawn and the game runs headless. In the same
+ * way, the host owns the window and gives the engine its events through an
+ * IPlatform (setPlatform()).
  *
  * Usage:
  * @code
@@ -38,6 +42,7 @@ class Engine {
 
         /**
          * @brief Initializes the engine. Must be called before run() / step().
+         *        Adds the QuitRequest service, if there is none yet.
          * @return 0 on success, non-zero on failure.
          */
         int init();
@@ -63,8 +68,14 @@ class Engine {
         int render();
 
         /**
-         * @brief Runs the main loop: calls step() then render() every frame until stop() is
-         *        called or no scene is left, then exits the remaining scenes.
+         * @brief Runs the main loop until stop() is called, the game requests
+         *        to quit (QuitRequest), the platform reports a quit request,
+         *        or no scene is left; then exits the remaining scenes.
+         *
+         * Each frame: polls the platform, if any (a quit request ends the
+         * loop before the frame; a new window size resizes the
+         * RenderService), then step(), then render(). The QuitRequest is
+         * cleared when run() starts.
          *
          * Each frame's dt is the real time since the previous frame, capped
          * by maxFrameTime(). With a target frame rate, the loop sleeps until
@@ -95,6 +106,13 @@ class Engine {
          */
         bool setMaxFrameTime(double seconds);
         double maxFrameTime() const { return _maxFrameTime; }
+
+        /**
+         * @brief Gives the engine the window's events (non-owning; null:
+         *        none). The platform must outlive its use by run().
+         */
+        void setPlatform(IPlatform* platform) { _platform = platform; }
+        IPlatform* platform() const { return _platform; }
 
         /**
          * @brief Asks the main loop to end after the current frame.
@@ -132,6 +150,7 @@ class Engine {
         // still use a service in onExit().
         Services _services;
         SceneManager _scenes;
+        IPlatform* _platform = nullptr;
         bool _initialized = false;
         bool _running = false;
         double _targetFrameRate = 60.0;

@@ -15,6 +15,8 @@ file(GLOB_RECURSE PLAYGROUND_GAME_SOURCES CONFIGURE_DEPENDS
 add_library(playground_game OBJECT Playground.cpp ${PLAYGROUND_GAME_SOURCES})
 target_include_directories(playground_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(playground_game PUBLIC engine_core)
+# Where its assets are: a program that runs the game (the runtime) copies them next to itself.
+set_property(TARGET playground_game PROPERTY METROV_ASSETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/assets)
 
 function(playground_warnings target)
   if(MSVC)

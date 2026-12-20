@@ -6,12 +6,14 @@ ImGui, no window. The editor (`engine_editor`) and the executables link it.
 
 | File | Content |
 | --- | --- |
-| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (calls `step` then `render` until `stop()` or no scene is left), `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
+| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (polls the platform, then calls `step` then `render`, until `stop()`, a quit request or no scene is left), `setPlatform(platform)`, `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
 | `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry`, `SystemManager` and `DrawPass`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks and `draw()` |
 | `Scenes/DataScene.hpp/.cpp` | `DataScene`: a scene built from a scene file (see below). `addDataScene(registry, id, file, setup)` registers one under an identifier |
 | `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active. `push(id)` builds a scene from its identifier |
 | `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
 | `Game/GameCatalog.hpp` | `GameCatalog` and `E_GAME`: the games in the program, and how each one prepares the Engine (see below) |
+| `Services/QuitRequest.hpp` | `QuitRequest`: a service of every initialized Engine, through which a game asks to quit (see below) |
+| `Platform/IPlatform.hpp` | `IPlatform`: the host's window events (quit, new size), read by `run()` (see below) |
 | `Services/Services.hpp` | `Services`: objects owned by the Engine (asset cache, audio...), injected into every scene as `ServiceRef<T>`; read with `getService<T>(registry)` |
 | `Rendering/RenderService.hpp/.cpp` | `RenderService`: the host's `gfx::IRenderer` (referenced, never owned), the texture cache, the default font, the viewport size and the clear colour (see below) |
 | `Rendering/TextureCache.hpp/.cpp` | `TextureCache`: textures by asset name, loaded on first use |
@@ -108,6 +110,41 @@ renderer->endFrame();
   camera entity for example). The camera set last before `endFrame()` applies
   to the frame, so a host may call `setCamera()` again after the pass to
   override it (the editor's free camera).
+
+## Window and quitting: `IPlatform` and `QuitRequest`
+
+The engine opens no window: the host does (the runtime, with SDL3) and gives
+the engine an `IPlatform`, which reports what happened to it since the last
+call. The engine names no SDL type.
+
+```cpp
+class IPlatform {
+    public:
+        virtual PlatformEvents pollEvents() = 0;   // { bool quitRequested; std::optional<PixelSize> resized; }
+};
+engine.setPlatform(&platform);   // borrowed: the host keeps it alive while run() runs
+```
+
+- **When.** `run()` polls the platform once, at the start of every frame,
+  before `step(dt)`. `step()` and `render()` never poll: a host with its own
+  loop (the editor) reads its own events.
+- **Quit.** A quit from the platform (the window closed, Ctrl+C) ends `run()`
+  before that frame is updated. A new size is given to the `RenderService`
+  (`resize`, a size of 0 is ignored), before the frame is updated and drawn.
+- **Without a platform** (the default), `run()` polls nothing: a headless or
+  terminal game ends with `stop()`, a quit request or an empty stack.
+
+A game asks to quit through the `QuitRequest` service, which `init()` adds:
+
+```cpp
+// in a system:
+getService<QuitRequest>(registry).request();
+```
+
+`run()` ends after the frame in which it was requested (that frame is drawn),
+then `shutdown()` exits the scenes. `run()` clears it when it starts; a host
+with its own loop reads `requested()` itself. What triggers it is up to the
+game for now: it will be bound to the engine's input (#124) once it exists.
 
 ## Frame rate
 

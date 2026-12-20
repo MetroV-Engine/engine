@@ -30,7 +30,8 @@ namespace demo {
                 if (_started)
                     return;
                 initscr();
-                cbreak();               // keys one by one; Ctrl+C still sends SIGINT
+                raw();                  // keys one by one; Ctrl+C is a key too (no SIGINT): the game quits itself
+                set_escdelay(25);       // Esc is read at once, not after curses' default second
                 noecho();
                 keypad(stdscr, TRUE);   // arrow keys as KEY_UP...
                 nodelay(stdscr, TRUE);  // getch() does not wait: the engine sets the pace

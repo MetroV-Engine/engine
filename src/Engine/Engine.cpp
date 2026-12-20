@@ -12,6 +12,8 @@ Engine::Engine()
 
 int Engine::init()
 {
+    if (!_services.has<QuitRequest>())
+        addService<QuitRequest>();
     _initialized = true;
     return 0;
 }
@@ -53,8 +55,18 @@ int Engine::run()
     auto previous = Clock::now();
     auto nextFrame = previous;
 
+    QuitRequest& quit = _services.get<QuitRequest>();
+    quit.clear();
     _running = true;
     while (_running && !_scenes.empty()) {
+        if (_platform) {
+            const PlatformEvents events = _platform->pollEvents();
+            if (events.quitRequested)
+                break;
+            if (events.resized && _services.has<RenderService>())
+                _services.get<RenderService>().resize(events.resized->width, events.resized->height);
+        }
+
         const auto now = Clock::now();
         double dt = std::chrono::duration<double>(now - previous).count();
         previous = now;
@@ -63,6 +75,8 @@ int Engine::run()
 
         step(dt);
         render();
+        if (quit.requested())
+            break;
 
         // Frame rate cap: sleep until the next frame is due. A late frame
         // starts the schedule again from now instead of being caught up.

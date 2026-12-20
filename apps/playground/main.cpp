@@ -20,12 +20,12 @@
 //   ./build/bgfx/playground --backend=bgfx   bgfx (the bgfx preset)
 
 #include "GameView/GameView.hpp"
+#include "Playground.hpp"
 
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/DataScene.hpp"
 
 #include "Renderer/BasePath/BasePath.hpp"
-#include "Renderer/Colors/Colors.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
 
 #include "core/Editor/Editor.hpp"
@@ -42,8 +42,6 @@
 
 namespace {
 
-constexpr float FontPixelHeight = 24.0f;
-constexpr gfx::Color Background = gfx::fromHex(0x181A20FF);
 
 void printUsage(const char *program)
 {
@@ -99,8 +97,7 @@ int main(int argc, char **argv)
 
         // The textures and the font of the game, on the renderer: dies before it.
         RenderService render(*renderer, tools::pathNextToExecutable("assets/"));
-        render.setClearColor(Background);
-        if (!render.loadFont("DejaVuSans.ttf", FontPixelHeight))
+        if (!playground::setUpRendering(render))
             logger.warning("Playground", "No font: the HUD has no text");
 
         // The level, its systems and its draw systems come from the file; onEnter() creates the latter two.

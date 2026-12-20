@@ -3,6 +3,7 @@
 #include <string>
 
 #include "ECS/ECS.hpp"
+#include "Engine/Services/QuitRequest.hpp"
 #include "Engine/Services/Services.hpp"
 #include "demo/Components.hpp"
 #include "demo/Terminal.hpp"
@@ -42,7 +43,15 @@ namespace demo {
         }
     }
 
-    /** @brief Reads the keys (arrows, WASD or ZQSD) and writes the player's MoveIntent. */
+    /**
+     * @brief Reads the keys (arrows, WASD or ZQSD) and writes the player's
+     *        MoveIntent; Esc or Ctrl+C asks the engine to quit.
+     *
+     * TEMPORARY: the game reads its keys from its own terminal, so it maps
+     * its quit key itself. Once the engine has its input service (#124), the
+     * quit action is bound to an input of the engine, and still goes through
+     * QuitRequest.
+     */
     class InputSystem : public ECS::ISystem {
         public:
             void update(ECS::Registry& world, double) override {
@@ -57,6 +66,10 @@ namespace demo {
                         case KEY_DOWN: case 's': dx = 0; dy = 1; break;
                         case KEY_LEFT: case 'a': case 'q': dx = -1; dy = 0; break;
                         case KEY_RIGHT: case 'd': dx = 1; dy = 0; break;
+                        case QuitKey: case CtrlC:
+                            if (hasService<QuitRequest>(world))
+                                getService<QuitRequest>(world).request();
+                            break;
                         default: break;
                     }
                 }
@@ -67,6 +80,10 @@ namespace demo {
                 }
             }
             const std::string name() const override { return "demo::InputSystem"; }
+
+        private:
+            static constexpr int QuitKey = 27;   // Esc
+            static constexpr int CtrlC = 3;      // read as a key: the terminal is in raw mode
     };
 
     /** @brief Applies the MoveIntent: moves the player, pushes a box; a wall or a second box blocks. */
@@ -146,8 +163,8 @@ namespace demo {
                 const Progress progress = world.hasResource<Progress>() ? world.getResource<Progress>() : Progress{};
                 mvprintw(bottom + 3, Left, "Boxes on goals: %d / %d", progress.placed, progress.total);
                 mvprintw(bottom + 4, Left, "%s",
-                         progress.solved() ? "Solved! Press Ctrl+C to quit."
-                                           : "Arrows (or WASD / ZQSD) to move, Ctrl+C to quit.");
+                         progress.solved() ? "Solved! Press Esc to quit."
+                                           : "Arrows (or WASD / ZQSD) to move, Esc to quit.");
                 refresh();
             }
             const std::string name() const override { return "demo::RenderSystem"; }
