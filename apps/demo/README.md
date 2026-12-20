@@ -47,8 +47,8 @@ cmake --build --preset all --target runtime
 ```
 
 - **Move**: arrow keys, or WASD / ZQSD.
-- **Quit**: **Esc** (or Ctrl+C). The game asks the engine to quit
-  (`QuitRequest`), which ends the loop after the current frame and gives the
+- **Quit**: **Esc** (or Ctrl+C). The game sends the engine an `AppExit`
+  event, which ends the loop after the current frame and gives the
   terminal back as it was. The game reads this key from its own terminal for
   now; with the engine's input (#124) it will be an input of the engine.
 - `--fps N` changes the frame rate (default 60).

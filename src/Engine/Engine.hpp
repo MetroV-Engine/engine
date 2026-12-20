@@ -1,12 +1,17 @@
 #pragma once
 
+#include <functional>
 #include <iostream>
+#include <typeindex>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
+#include "Engine/Events/EngineEvents.hpp"
+#include "Engine/Events/Events.hpp"
 #include "Engine/Platform/IPlatform.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
-#include "Engine/Services/QuitRequest.hpp"
 #include "Engine/Services/Services.hpp"
 
 namespace metrov {
@@ -22,6 +27,11 @@ namespace metrov {
      * RenderService, nothing is drawn and the game runs headless. In the same
      * way, the host owns the window and gives the engine its events through an
      * IPlatform (setPlatform()).
+     *
+     * Events (Engine/Events/Events.hpp): every Events<T> queue is a service,
+     * added with addEvents<T>(); the engine ages them all at the end of each
+     * step(). The engine's own events (AppExit, WindowCloseRequested,
+     * WindowResized) are added by init().
      *
      * Usage:
      * @code
@@ -43,15 +53,19 @@ namespace metrov {
 
             /**
              * @brief Initializes the engine. Must be called before run() / step().
-             *        Adds the QuitRequest service, if there is none yet.
+             *        Adds the queues of the engine's events (AppExit,
+             *        WindowCloseRequested, WindowResized), if they are not there yet.
              * @return 0 on success, non-zero on failure.
              */
             int init();
 
             /**
-             * @brief Runs one frame: updates the scenes with `dt` seconds.
+             * @brief Runs one frame: updates the scenes with `dt` seconds, then
+             *        ages every event queue (see Events.hpp: an event is kept
+             *        until the end of the frame after the one it is sent in).
              * @return 0 on success (also when no scene is left), 1 if init() was
-             *         not called or `dt` is negative or NaN (nothing is updated).
+             *         not called or `dt` is negative or NaN (nothing is updated,
+             *         no queue is aged).
              */
             int step(double dt);
 
@@ -69,14 +83,16 @@ namespace metrov {
             int render();
 
             /**
-             * @brief Runs the main loop until stop() is called, the game requests
-             *        to quit (QuitRequest), the platform reports a quit request,
+             * @brief Runs the main loop until stop() is called, an AppExit is
+             *        sent, the window is closed (unless setQuitOnWindowClose(false)),
              *        or no scene is left; then exits the remaining scenes.
              *
-             * Each frame: polls the platform, if any (a quit request ends the
-             * loop before the frame; a new window size resizes the
-             * RenderService), then step(), then render(). The QuitRequest is
-             * cleared when run() starts.
+             * Each frame: polls the platform, if any, which writes its events;
+             * a WindowResized resizes the RenderService (the last size of the
+             * frame), a WindowCloseRequested ends the loop before the frame when
+             * quitOnWindowClose(); then step(), then render(); an AppExit sent
+             * during the frame ends the loop after it. The events sent before
+             * run() starts are not taken as a quit or a resize.
              *
              * Each frame's dt is the real time since the previous frame, capped
              * by maxFrameTime(). With a target frame rate, the loop sleeps until
@@ -116,6 +132,16 @@ namespace metrov {
             IPlatform* platform() const { return _platform; }
 
             /**
+             * @brief Whether run() quits when the window is asked to close
+             *        (true by default). A game that wants to handle the close
+             *        itself ("save before quitting?") turns it off, typically in
+             *        its install(), then reads WindowCloseRequested and sends
+             *        AppExit when it is done.
+             */
+            void setQuitOnWindowClose(bool quit) { _quitOnWindowClose = quit; }
+            bool quitOnWindowClose() const { return _quitOnWindowClose; }
+
+            /**
              * @brief Asks the main loop to end after the current frame.
              * @return 0.
              */
@@ -123,7 +149,8 @@ namespace metrov {
 
             /**
              * @brief Ends the engine: exits and destroys every scene, then every
-             *        service. init() is needed again before run() / step().
+             *        service (event queues included). init() is needed again
+             *        before run() / step().
              * @return 0.
              */
             int shutdown();
@@ -146,14 +173,43 @@ namespace metrov {
                 return service;
             }
 
+            /**
+             * @brief Adds the queue of the events of type T, as a service
+             *        (Events<T>), and has it aged at the end of every step().
+             *        A queue already there (even one added with addService) is
+             *        kept as it is, with its events, and is aged from now on.
+             *
+             * A game adds its own in its install(): engine.addEvents<PlayerDied>().
+             * Its systems reach it with getService<Events<T>>(registry).
+             * @return The queue.
+             */
+            template<typename T>
+            Events<T>& addEvents() {
+                Events<T>& events = _services.has<Events<T>>() ? _services.get<Events<T>>()
+                                                               : addService<Events<T>>();
+                // Found again by type at each step: the queue may be replaced with addService.
+                _ageEvents.try_emplace(std::type_index(typeid(T)), [this] {
+                    if (_services.has<Events<T>>())
+                        _services.get<Events<T>>().update();
+                });
+                return events;
+            }
+
+            /** @throws std::out_of_range when addEvents<T>() was not called (init() adds the engine's). */
+            template<typename T>
+            [[nodiscard]] Events<T>& events() { return _services.get<Events<T>>(); }
+
         private:
             // Declared before the scenes: destroyed after them, so a scene can
             // still use a service in onExit().
             Services _services;
             SceneManager _scenes;
             IPlatform* _platform = nullptr;
+            // One per event type given to addEvents(): calls its queue's update().
+            std::unordered_map<std::type_index, std::function<void()>> _ageEvents;
             bool _initialized = false;
             bool _running = false;
+            bool _quitOnWindowClose = true;
             double _targetFrameRate = 60.0;
             double _maxFrameTime = 0.25;
     };
