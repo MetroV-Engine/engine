@@ -3,6 +3,7 @@ void run_scene_manager_tests();
 void run_scene_registry_tests();
 void run_services_tests();
 void run_events_tests();
+void run_input_tests();
 void run_engine_tests();
 void run_data_scene_tests();
 void run_game_catalog_tests();
@@ -27,6 +28,7 @@ int main()
     run_scene_registry_tests();
     run_services_tests();
     run_events_tests();
+    run_input_tests();
     run_engine_tests();
     run_data_scene_tests();
     run_game_catalog_tests();

@@ -5,7 +5,6 @@
 #  - playground: the executable opening the editor on the level (GUI only).
 file(GLOB_RECURSE PLAYGROUND_GAME_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Components/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Input/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Systems/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/*.cpp)
 

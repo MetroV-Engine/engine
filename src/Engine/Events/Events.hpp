@@ -147,9 +147,14 @@ namespace metrov {
     template<typename T>
     class EventReader {
         public:
-            /** @brief The events sent since the last read (or still kept, for a new reader). */
+            /**
+             * @brief The events sent since the last read (or still kept, for a new reader).
+             *
+             * A reader that is ahead of the queue (the queue was replaced by a
+             * new one, whose ids start again at 0) reads every event kept.
+             */
             EventRange<T> read(const Events<T>& events) {
-                const std::uint64_t begin = _next < events.firstId() ? events.firstId() : _next;
+                const std::uint64_t begin = _next < events.firstId() || _next > events.nextId() ? events.firstId() : _next;
                 _next = events.nextId();
                 return EventRange<T>(events, begin, _next);
             }

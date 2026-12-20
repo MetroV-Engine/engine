@@ -2,6 +2,7 @@
   "format": "metrov.world",
   "version": 1,
   "systems": [
+    "demo::TerminalInputSystem",
     "demo::InputSystem",
     "demo::MoveSystem",
     "demo::ProgressSystem",

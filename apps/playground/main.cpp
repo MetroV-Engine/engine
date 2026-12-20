@@ -22,8 +22,10 @@
 #include "GameView/GameView.hpp"
 #include "Playground.hpp"
 
+#include "Engine/Input/Input.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/DataScene.hpp"
+#include "Engine/Services/Services.hpp"
 
 #include "Platform/Sdl/BasePath.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
@@ -100,6 +102,9 @@ int main(int argc, char **argv)
         if (!playground::setUpRendering(render))
             logger.warning("Playground", "No font: the HUD has no text");
 
+        // The engine's Input service, filled by the GameView: outlives the level that reads it.
+        metrov::Input input;
+
         // The level, its systems and its draw systems come from the file; onEnter() creates the latter two.
         const std::string levelFile = tools::pathNextToExecutable("scenes/level.json");
         const std::unique_ptr<metrov::DataScene> level = metrov::DataScene::fromFile(levelFile, "level");
@@ -107,12 +112,13 @@ int main(int argc, char **argv)
             logger.error("Playground", "Cannot load " + levelFile + " (see the errors above)");
             return 1;
         }
+        level->registry().setResource<metrov::ServiceRef<metrov::Input>>(&input);
         level->onEnter();
         if (!level->loadReport().ok() || !level->loadReport().warnings.empty())
             logger.warning("Playground", "The level loaded with errors or warnings (see above)");
 
         Editor editor(gui, level->registry(), level->systems());
-        GameView view(level->registry(), *renderer, render, level->drawPass(), [&editor] { return editor.playState(); });
+        GameView view(level->registry(), *renderer, render, level->drawPass(), input, [&editor] { return editor.playState(); });
         editor.setViewportRenderer([&view](ImDrawList *drawList, ImVec2 min, ImVec2 max) { return view(drawList, min, max); });
         logger.info("Playground", std::string("Rendering through ") + renderer->backendName());
         editor.run();

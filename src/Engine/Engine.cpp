@@ -16,6 +16,11 @@ namespace metrov {
         addEvents<AppExit>();
         addEvents<WindowCloseRequested>();
         addEvents<WindowResized>();
+        addEvents<KeyInput>();
+        addEvents<MouseButtonInput>();
+        addEvents<MouseMoved>();
+        if (!_services.has<Input>())
+            addService<Input>();
         _initialized = true;
         return 0;
     }
@@ -24,10 +29,28 @@ namespace metrov {
     {
         if (!_initialized || !(dt >= 0.0))
             return 1;
+        collectInput();
         _scenes.update(dt);
         for (const auto& [type, age] : _ageEvents)
             age();
         return 0;
+    }
+
+    void Engine::collectInput()
+    {
+        if (!_services.has<Input>())
+            return;
+        Input& input = _services.get<Input>();
+        input.beginFrame();
+        if (_services.has<Events<KeyInput>>())
+            for (const KeyInput& event : _keyInputs.read(_services.get<Events<KeyInput>>()))
+                input.apply(event);
+        if (_services.has<Events<MouseButtonInput>>())
+            for (const MouseButtonInput& event : _buttonInputs.read(_services.get<Events<MouseButtonInput>>()))
+                input.apply(event);
+        if (_services.has<Events<MouseMoved>>())
+            for (const MouseMoved& event : _mouseMoves.read(_services.get<Events<MouseMoved>>()))
+                input.apply(event);
     }
 
     int Engine::render()
@@ -137,6 +160,9 @@ namespace metrov {
         _scenes.clear();
         _services.clear();
         _ageEvents.clear();
+        _keyInputs = {};
+        _buttonInputs = {};
+        _mouseMoves = {};
         _initialized = false;
         return 0;
     }

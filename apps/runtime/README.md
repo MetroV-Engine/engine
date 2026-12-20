@@ -27,6 +27,9 @@ runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
   one. `--backend` and `--size` only apply to a window.
 - **bgfx** needs a build with it (`cmake --preset bgfx`); otherwise
   `--backend=bgfx` stops with an error.
+- **Input.** In a window, the platform sends the keyboard and the mouse to
+  the engine, which the game reads through its `Input` service: in the
+  playground, A / D or the arrows walk the bull, Space makes it hop.
 - **Quitting.** Closing the window or Ctrl+C (the platform sends a
   `WindowCloseRequested`), or the game sending an `AppExit` event; the run
   also ends when no scene is left.

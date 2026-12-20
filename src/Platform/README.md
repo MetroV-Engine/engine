@@ -8,14 +8,14 @@ SDL3.
 
 | Folder | Target | Content |
 | --- | --- | --- |
-| `Sdl/` | `engine_platform_sdl` | `SdlPlatform`: a resizable SDL3 window as the engine's `IPlatform`: sends `WindowCloseRequested` and `WindowResized` into the engine's event queues. `BasePath`: `tools::pathNextToExecutable`, where the build copies the assets |
+| `Sdl/` | `engine_platform_sdl` | `SdlPlatform`: a resizable SDL3 window as the engine's `IPlatform`: sends `WindowCloseRequested`, `WindowResized` and the raw input events (`KeyInput`, `MouseButtonInput`, `MouseMoved`) into the engine's event queues. `SdlKeys`: SDL's key and mouse button codes into the engine's `Key` / `MouseButton` (a letter by what it types, any other key by its position). `BasePath`: `tools::pathNextToExecutable`, where the build copies the assets |
 
 ## Where SDL3 is used
 
 | Who | For what | What the engine sees |
 | --- | --- | --- |
 | The renderer's backends (`engine_render_backends`) | drawing (SDL3 renderer, bgfx on an SDL window) | `gfx::IRenderer` |
-| This platform layer (`engine_platform_sdl`) | the window and its events; next, the keyboard and mouse (#124) and the sound (#142) | `IPlatform`, event queues, services |
+| This platform layer (`engine_platform_sdl`) | the window, the keyboard and the mouse; next, the sound (#142) | `IPlatform`, event queues, services |
 | The editor (`engine_editor`) | its own window and ImGui | nothing: it gives the engine an offscreen renderer |
 
 `engine_platform_sdl` links `engine_core` and `engine_render_backends` (a host

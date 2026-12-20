@@ -49,8 +49,8 @@ cmake --build --preset all --target runtime
 - **Move**: arrow keys, or WASD / ZQSD.
 - **Quit**: **Esc** (or Ctrl+C). The game sends the engine an `AppExit`
   event, which ends the loop after the current frame and gives the
-  terminal back as it was. The game reads this key from its own terminal for
-  now; with the engine's input (#124) it will be an input of the engine.
+  terminal back as it was. Ctrl+C closes it as closing a window does
+  (`WindowCloseRequested`).
 - `--fps N` changes the frame rate (default 60).
 
 ## How it is built
@@ -58,13 +58,17 @@ cmake --build --preset all --target runtime
 | File | Content |
 | --- | --- |
 | [Components.hpp](Components.hpp) | `Position`, `Player`, `Box`, `Wall`, `Goal`, `MoveIntent`, reflected (`E_REFLECT`) so the file can describe them |
-| [Systems.hpp](Systems.hpp) | `InputSystem` (keys → `MoveIntent`), `MoveSystem` (moves the player, pushes boxes), `ProgressSystem` (boxes on goals → `Progress` resource), `RenderSystem` (draws the grid), registered with `E_SYSTEM` |
+| [Systems.hpp](Systems.hpp) | `TerminalInputSystem` (the terminal's keys → the engine's raw input events), `InputSystem` (the engine's `Input` → `MoveIntent`, Esc → `AppExit`), `MoveSystem` (moves the player, pushes boxes), `ProgressSystem` (boxes on goals → `Progress` resource), `RenderSystem` (draws the grid), registered with `E_SYSTEM` |
 | [Terminal.hpp](Terminal.hpp) | The terminal through curses, as a **service**: the only "renderer" and "input" of the demo |
 | [Demo.hpp](Demo.hpp) | The game: includes the components and systems, and registers `demo::install(engine)` (adds the terminal service) with `E_GAME` |
 | [Demo.cpp](Demo.cpp) | Compiles all of that into the program that links the demo |
 | [scenes/sokoban.json](scenes/sokoban.json) | The level |
 
-- **Without a terminal, the systems still run**: `InputSystem` and
+- **The terminal is the demo's source of input**: `TerminalInputSystem`
+  sends each key typed as pressed then released (a terminal never tells
+  when a key goes up); the engine folds them into `Input` at the next step,
+  and `InputSystem` reads only `Input`, as a game in a window would.
+- **Without a terminal, the systems still run**: `TerminalInputSystem` and
   `RenderSystem` do nothing when the `Terminal` service is missing. In the
   editor's Play, the logic will run and the Inspector will show the positions,
   without taking over the terminal.

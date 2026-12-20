@@ -22,6 +22,9 @@ types are keys of the scene files: `"metrov::Name"`, `"metrov::Uuid"`.
 | `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
 | `Game/GameCatalog.hpp` | `GameCatalog` and `E_GAME`: the games in the program, and how each one prepares the Engine (see below) |
 | `Events/Events.hpp` | `Events<T>` (a queue of events of type T, kept two frames), `EventReader<T>` (reads each event once), `EventRange<T>` (see below) |
+| `Input/Keys.hpp` | `Key` and `MouseButton`: the keys the engine knows, with no SDL type (see below) |
+| `Input/InputEvents.hpp` | The raw input events: `KeyInput`, `MouseButtonInput`, `MouseMoved` |
+| `Input/Input.hpp/.cpp` | `Input`: the keyboard and mouse of the frame (held, pressed, released, mouse position, `consume`), a service of every initialized Engine (see below) |
 | `Events/EngineEvents.hpp` | The engine's events: `AppExit`, `WindowCloseRequested`, `WindowResized` (see below) |
 | `Platform/IPlatform.hpp` | `IPlatform`: the host's window, which sends its events into the engine's queues; polled by `run()` (see below) |
 | `Services/Services.hpp` | `Services`: objects owned by the Engine (asset cache, audio...), injected into every scene as `ServiceRef<T>`; read with `getService<T>(registry)` |
@@ -189,8 +192,49 @@ engine.setQuitOnWindowClose(false);   // then a system reads WindowCloseRequeste
   the queues itself. An `AppExit` stays in its queue after `run()`.
 - Game systems can read these queues too, for example `WindowResized` to
   lay out a HUD.
-- What sends `AppExit` in the demo game is temporary: it reads its own
-  terminal. With the engine's input (#124) it will be an input of the engine.
+- In the demo game, Esc sends `AppExit` from a system that reads `Input`.
+
+## Input: `Input` and the raw input events
+
+The raw input events are the one source of the input. A source sends them
+in the order they happen: the platform (the runtime's window), the editor's
+Viewport, a terminal (the demo). At the start of every `step()` the engine
+folds the new ones into the `Input` service; the systems read `Input`.
+
+```
+platform / Viewport / terminal ──► Events<KeyInput>, Events<MouseButtonInput>, Events<MouseMoved>
+                                          │  start of step(): beginFrame(), then apply() each new event
+                                          ▼
+                                        Input  ──►  systems: getService<Input>(registry)
+```
+
+```cpp
+const Input& input = getService<Input>(registry);
+if (input.isDown(Key::A) || input.isDown(Key::Left)) ...   // held now
+if (input.wasPressed(Key::Space)) ...                       // went down this frame
+if (input.wasReleased(MouseButton::Left)) ...               // went up this frame
+gfx::Vec2 mouse = input.mousePosition();                    // pixels of the window, origin top left
+```
+
+- **Per frame.** `wasPressed` / `wasReleased` hold for the step that folded
+  the event, and are forgotten at the next one; a key held stays `isDown`
+  across frames. A key tapped within one frame is pressed and released, not
+  down. A repeat (a press of a key already down) changes nothing.
+- **Keys.** A letter is the key that types it on the user's layout:
+  `Key::A` is the key marked A on QWERTY and AZERTY alike, as in the editor
+  (ImGui). Other keys (digits, arrows, F1...) are found by their position.
+  A game that wants WASD on every layout binds both (W/Z, A/Q). Typed text
+  will be its own event when the engine needs it.
+- **Consume (optional).** `input.consume(Key::Space)` hides the key from
+  every read until it is pressed again: a HUD that takes a click so the game
+  does not see it. Nothing is hidden unless a system asks.
+- **The raw events can be read too**, with an `EventReader<KeyInput>`, when
+  the order of the presses within a frame matters.
+- A key event sent during a step (by a system) is folded at the next step.
+- `init()` adds the three queues and `Input` (an `Input` added before is
+  kept). Without `Input`, `step()` folds nothing; a host without an Engine
+  (the editor's Viewport) calls `beginFrame()` and `apply()` itself, and
+  `clear()` when it stops listening, so no key stays held.
 
 ## Window: `IPlatform`
 
@@ -200,8 +244,8 @@ the engine an `IPlatform`. The engine names no SDL type.
 ```cpp
 class IPlatform {
     public:
-        // Sends what happened since the last call into Events<WindowCloseRequested>
-        // and Events<WindowResized>; a queue that is missing is skipped.
+        // Sends what happened since the last call into the engine's queues
+        // (window, keyboard, mouse); a queue that is missing is skipped.
         virtual void pollEvents(Services& services) = 0;
 };
 engine.setPlatform(&platform);   // borrowed: the host keeps it alive while run() runs

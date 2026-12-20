@@ -53,8 +53,7 @@ inline bool setUpRendering(metrov::RenderService &render)
     return render.loadFont("DejaVuSans.ttf", FontPixelHeight);
 }
 
-// No service of its own: PlayerSystem creates its InputState resource (keyboard input becomes an engine service
-// with #124). When the host draws, it sets up the host's RenderService; it never creates a renderer.
+// No service of its own: PlayerSystem reads the engine's Input service. When the host draws, it sets up the host's RenderService; it never creates a renderer.
 inline void install(metrov::Engine &engine)
 {
     if (engine.services().has<metrov::RenderService>())
