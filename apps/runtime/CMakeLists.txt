@@ -7,7 +7,7 @@
 find_package(SDL3 CONFIG REQUIRED)
 add_library(runtime_host STATIC Options.cpp SdlPlatform.cpp)
 target_include_directories(runtime_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(runtime_host PUBLIC engine_core PRIVATE SDL3::SDL3)
+target_link_libraries(runtime_host PUBLIC engine_core engine_render_backends PRIVATE SDL3::SDL3)
 if(MSVC)
   target_compile_options(runtime_host PRIVATE /W4)
 else()
