@@ -25,7 +25,7 @@
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/DataScene.hpp"
 
-#include "Renderer/BasePath/BasePath.hpp"
+#include "Platform/Sdl/BasePath.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
 
 #include "core/Editor/Editor.hpp"

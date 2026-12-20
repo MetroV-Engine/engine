@@ -2,12 +2,11 @@
 #   ./build/<preset>/runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
 # Its main names no game: it installs every game of the GameCatalog.
 
-# What the runtime is made of, apart from main (tested in tests/Runtime):
-# its command line and its window (the engine's IPlatform, with SDL3).
-find_package(SDL3 CONFIG REQUIRED)
-add_library(runtime_host STATIC Options.cpp SdlPlatform.cpp)
+# What the runtime is made of, apart from main (tested in tests/Runtime): its
+# command line. Its window comes from the SDL3 platform layer (engine_platform_sdl).
+add_library(runtime_host STATIC Options.cpp)
 target_include_directories(runtime_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(runtime_host PUBLIC engine_core PRIVATE SDL3::SDL3)
+target_link_libraries(runtime_host PUBLIC engine_platform_sdl)
 if(MSVC)
   target_compile_options(runtime_host PRIVATE /W4)
 else()

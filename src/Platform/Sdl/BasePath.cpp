@@ -11,7 +11,7 @@
     ╚═╝     ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝   ╚═══╝
 */
 
-#include "Renderer/BasePath/BasePath.hpp"
+#include "Platform/Sdl/BasePath.hpp"
 
 #include <SDL3/SDL.h>
 

@@ -5,12 +5,12 @@
 #include <memory>
 #include <string>
 
-#include "SdlPlatform.hpp"
+#include "Platform/Sdl/SdlPlatform.hpp"
 
 using namespace boost::ut;
-using runtime::SdlPlatform;
 using metrov::PixelSize;
 using metrov::PlatformEvents;
+using metrov::SdlPlatform;
 
 namespace {
     // Headless: SDL's dummy video driver opens windows without a display.

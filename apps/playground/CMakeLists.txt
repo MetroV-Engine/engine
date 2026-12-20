@@ -30,7 +30,7 @@ playground_warnings(playground_game)
 # The executable needs the editor: built with ENGINE_BUILD_GUI.
 if(ENGINE_BUILD_GUI)
   add_executable(playground main.cpp GameView/GameView.cpp)
-  target_link_libraries(playground PRIVATE playground_game engine_editor)
+  target_link_libraries(playground PRIVATE playground_game engine_editor engine_platform_sdl)
   playground_warnings(playground)
   # Assets and the level live next to the binary: the code resolves them from there, never from the working directory.
   add_custom_command(TARGET playground POST_BUILD

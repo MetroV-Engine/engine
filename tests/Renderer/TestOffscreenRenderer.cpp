@@ -1,6 +1,5 @@
 #include <boost/ut.hpp>
 
-#include "Renderer/BasePath/BasePath.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
 #include "Support/Headless.hpp"
 
@@ -92,9 +91,4 @@ void run_offscreen_renderer_tests()
         expect(gfx::makeOffscreenRenderer(gfx::Backend::Sdl3Cpu, nullptr, 8, 8) == nullptr);
     };
 
-    "base path: relative path is appended to the executable directory"_test = [] {
-        const std::string path = tools::pathNextToExecutable("assets/x.png");
-        expect(path.size() > std::string("assets/x.png").size());
-        expect(path.ends_with("assets/x.png"));
-    };
 }

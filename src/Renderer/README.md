@@ -36,8 +36,13 @@ SDL3.
 Link the target and include headers from `src/`:
 
 ```cmake
-target_link_libraries(my_game PRIVATE engine_render)
+target_link_libraries(my_game PRIVATE engine_render_backends)   # draws for real: makeRenderer, SDL3, bgfx
+target_link_libraries(my_tool PRIVATE engine_render)            # the interface only: no SDL, no bgfx
 ```
+
+The module is two targets (see Build): `engine_render`, the interface, and `engine_render_backends`, what
+draws for real. Code that only draws through `gfx::IRenderer` (the engine) links the first; a program that
+creates the renderer links the second.
 
 A complete program: a window, a texture, an animated sprite, shapes and text. It builds and runs as is, with
 the playground's assets in `assets/`.
@@ -163,14 +168,15 @@ Every call also takes `layer` and `space`. The structs live in `RendererTypes.hp
 
 - **Textures:** `createTexture(rgba, width, height)` copies the pixels and returns a `TextureHandle`.
   `TextureHandle::Invalid` means it failed. `destroyTexture` frees one. A texture destroyed during a frame
-  still draws in that frame. `tools::loadPng(path)` gives the RGBA8 pixels of a PNG file.
+  still draws in that frame. `tools::loadPng(path)` gives the RGBA8 pixels of a PNG file (decoded with stb_image).
 - **Fonts:** `gfx::Font::create(renderer, ttfBytes, pixelHeight)` bakes a font into a texture on that
   renderer. It returns `nullptr` for bad input. A font must be destroyed before its renderer. `measure(text)`
   gives the size of a text, for example to centre it.
 - **Animation:** `gfx::SpriteAnimation(frameSize, frameCount, fps)` steps through frames laid out left to
   right on a sheet. Call `update(dt)` every frame and use `sourceRect()` as a sprite's `source`.
-- **Asset paths:** `tools::pathNextToExecutable("assets/x.png")` resolves a path next to the binary, which is
-  where the playground's build copies its assets.
+- **Asset paths:** `tools::pathNextToExecutable("assets/x.png")` (`Platform/Sdl/BasePath.hpp`, in the SDL3
+  platform layer `engine_platform_sdl`) resolves a path next to the binary, which is where the build copies
+  the assets.
 
 ### Tests
 
@@ -201,9 +207,19 @@ Noop device: it draws nothing, which is how the tests run bgfx without a GPU.
 
 ## Build
 
-`engine_render` is always built: the engine draws its scenes through it (`Engine/Rendering/`). Its
-dependencies, SDL3 and stb, are base dependencies of the vcpkg manifest. Like the ECS, it is included
-from `src/`: `#include "Renderer/IRenderer.hpp"`. It does not depend on the ECS.
+Two targets, both always built. Like the ECS, they are included from `src/`:
+`#include "Renderer/IRenderer.hpp"`. Neither depends on the ECS.
+
+| Target | Content | Depends on |
+| --- | --- | --- |
+| `engine_render` | The interface (`IRenderer`, `IOffscreenRenderer`, `RendererTypes`), `Colors`, `Transform`, `CameraMatrix`, `QuadBuilder`, `ShapeBuilder`, `SpriteAnimation`, `Font`, `ImageLoader`, `NullRenderer` | stb only: **no SDL, no bgfx**, in its headers or at link |
+| `engine_render_backends` | `SdlRenderer`, `RendererFactory` (`makeRenderer`, `makeOffscreenRenderer`) and, with `ENGINE_RENDERER_BGFX`, the `Bgfx*` units, `SdlWindowBridge` and the shaders | `engine_render`, SDL3, bgfx |
+
+`engine_core` links `engine_render` only: the engine draws through the interface and never links SDL3.
+The hosts that create a renderer link `engine_render_backends`: the editor, and the SDL3 platform layer
+(`src/Platform/Sdl`) that the runtime uses. A backend is recognised by its folder in `CMakeLists.txt`.
+`ENGINE_RENDERER_BGFX=1` is defined by `engine_render_backends` (publicly): only what links it compiles its
+bgfx parts.
 
 `ENGINE_RENDERER_BGFX` (OFF by default) adds the bgfx backend. It fetches bgfx.cmake (pinned in
 `cmake/Bgfx.cmake`) and builds bgfx's shader compiler, which takes a long time on the first build. The

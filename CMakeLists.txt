@@ -26,6 +26,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 add_subdirectory(src/ECS)
 add_subdirectory(src/Renderer) # engine_render: required, engine_core draws through it
 add_subdirectory(src/Engine) # engine_core: the main loop and the scenes
+add_subdirectory(src/Platform/Sdl) # engine_platform_sdl: the only place SDL3 meets the engine
 if(ENGINE_BUILD_GUI)
   add_subdirectory(src/Editor)
 endif()

@@ -20,9 +20,9 @@
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/DataScene.hpp"
 #include "Options.hpp"
-#include "Renderer/BasePath/BasePath.hpp"
+#include "Platform/Sdl/BasePath.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
-#include "SdlPlatform.hpp"
+#include "Platform/Sdl/SdlPlatform.hpp"
 
 int main(int argc, char** argv)
 {
@@ -49,7 +49,7 @@ int main(int argc, char** argv)
 
     // Declared before the engine, so destroyed after it: its services
     // (RenderService) borrow the renderer, which draws in the window.
-    std::unique_ptr<runtime::SdlPlatform> platform;
+    std::unique_ptr<metrov::SdlPlatform> platform;
     std::unique_ptr<gfx::IRenderer> renderer;
     if (!scene->info().drawSystems.empty()) {
         if (!gfx::isBackendBuilt(options.backend)) {
@@ -57,7 +57,7 @@ int main(int argc, char** argv)
             return 1;
         }
         std::string error;
-        platform = runtime::SdlPlatform::create("MetroV - " + options.scene, options.width, options.height, &error);
+        platform = metrov::SdlPlatform::create("MetroV - " + options.scene, options.width, options.height, &error);
         if (!platform) {
             std::fprintf(stderr, "%s\n", error.c_str());
             return 1;
