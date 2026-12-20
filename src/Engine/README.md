@@ -1,8 +1,12 @@
 # Engine
 
 The runtime library of a game (`engine_core`): the main loop, the scenes, and
-how they are drawn through the renderer (`engine_render`). No editor, no
-ImGui, no window. The editor (`engine_editor`) and the executables link it.
+how they are drawn through the renderer's interface (`engine_render`). No
+editor, no ImGui, no window, and no SDL3 or bgfx: the engine only talks to
+interfaces (`gfx::IRenderer`, `IPlatform`, services), and does not link SDL3.
+Whoever runs it (the host: the runtime through the SDL3 platform layer
+`src/Platform/Sdl`, the editor, a test) implements them. The editor
+(`engine_editor`) and the executables link it.
 
 Everything here is in the namespace `metrov` (the serialization in
 `metrov::serial`); the examples below leave the prefix out, as a game file

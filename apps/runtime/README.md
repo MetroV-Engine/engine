@@ -41,7 +41,7 @@ runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
 | --- | --- |
 | `main.cpp` | Reads the options, loads the scene, opens the window if it draws, installs the games, runs the engine |
 | `Options.hpp/.cpp` | The command line (`parseOptions`, `usage`) |
-| `SdlPlatform.hpp/.cpp` | The window (SDL3), as the engine's `IPlatform`: quit and resize events |
-
-Options and SdlPlatform form the `runtime_host` library, tested in
-`tests/Runtime` (SDL's dummy video driver: no display needed).
+Options form the `runtime_host` library, tested in `tests/Runtime`. The window
+(`metrov::SdlPlatform`, the engine's `IPlatform` with SDL3) and the base path
+come from the SDL3 platform layer, `src/Platform/Sdl` (`engine_platform_sdl`):
+the runtime itself contains no SDL code.

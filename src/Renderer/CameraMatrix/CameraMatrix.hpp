@@ -20,7 +20,7 @@
 
 namespace gfx {
 
-    // Column-major, the layout bgfx::setTransform reads.
+    // Column-major, the layout of the transform bgfx reads (setTransform).
     using Mat4 = std::array<float, 16>;
 
     // World units -> back-buffer pixels; must agree with worldToScreen for the same inputs.

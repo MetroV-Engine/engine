@@ -22,7 +22,7 @@ namespace gfx {
 
     class IOffscreenRenderer : public IRenderer {
         public:
-            // Native texture of the last frame (SDL_Texture* for SDL), as an ImTextureID expects; 0 when there is none.
+            // Native texture of the last frame (an SDL texture pointer for SDL), as an ImTextureID expects; 0 when there is none.
             virtual std::uintptr_t outputTexture() const = 0;
     };
 
