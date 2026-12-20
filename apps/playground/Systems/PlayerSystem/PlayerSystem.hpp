@@ -1,7 +1,7 @@
 /*
     Created on: 11/17/26
     Filename: PlayerSystem.hpp
-    Description: Walks and hops every entity with a PlayerController, from the InputState resource.
+    Description: Walks and hops every entity with a PlayerController, from the engine's Input service.
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -23,8 +23,8 @@ namespace playground {
 class PlayerSystem : public ECS::ISystem
 {
 public:
-    // Creates the InputState resource when the world has none, so a host can fill it before the first update.
-    void init(ECS::Registry &world) override;
+    // Reads the engine's Input service: A / D or the arrows walk, Space hops.
+    // Without the service (a host that gives no input), nothing is held.
     void update(ECS::Registry &world, double dt) override;
     const std::string name() const override { return "playground::PlayerSystem"; }
 };

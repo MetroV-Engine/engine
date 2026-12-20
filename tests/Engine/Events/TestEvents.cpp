@@ -188,6 +188,19 @@ void run_events_tests() {
         expect(it == range.end());
     };
 
+    "a reader ahead of a new queue (ids started again) reads every event kept"_test = [] {
+        Events<Hit> old;
+        EventReader<Hit> reader;
+        old.send({1});
+        old.send({2});
+        (void)reader.read(old);   // the reader is at id 2
+        Events<Hit> fresh;        // a queue replaced by a new one: ids start at 0
+        fresh.send({9});
+        const EventRange<Hit> range = reader.read(fresh);
+        expect(damages(range) == std::vector<int>{9});
+        expect(reader.read(fresh).empty());
+    };
+
     // ---- EventReader: skip
 
     "skip marks every event kept as read"_test = [] {

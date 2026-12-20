@@ -9,6 +9,8 @@
 
 #include "Engine/Events/EngineEvents.hpp"
 #include "Engine/Events/Events.hpp"
+#include "Engine/Input/Input.hpp"
+#include "Engine/Input/InputEvents.hpp"
 #include "Engine/Platform/IPlatform.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
@@ -33,6 +35,11 @@ namespace metrov {
      * step(). The engine's own events (AppExit, WindowCloseRequested,
      * WindowResized) are added by init().
      *
+     * Input (Engine/Input/Input.hpp): a source (the platform, a host) sends
+     * the raw input events (KeyInput, MouseButtonInput, MouseMoved); at the
+     * start of each step() the engine folds the new ones into the Input
+     * service, which the systems read. init() adds the queues and Input.
+     *
      * Usage:
      * @code
      * Engine engine;
@@ -54,14 +61,17 @@ namespace metrov {
             /**
              * @brief Initializes the engine. Must be called before run() / step().
              *        Adds the queues of the engine's events (AppExit,
-             *        WindowCloseRequested, WindowResized), if they are not there yet.
+             *        WindowCloseRequested, WindowResized, KeyInput,
+             *        MouseButtonInput, MouseMoved) and the Input service, if
+             *        they are not there yet.
              * @return 0 on success, non-zero on failure.
              */
             int init();
 
             /**
-             * @brief Runs one frame: updates the scenes with `dt` seconds, then
-             *        ages every event queue (see Events.hpp: an event is kept
+             * @brief Runs one frame: folds the new raw input events into the
+             *        Input service (beginFrame() first), updates the scenes
+             *        with `dt` seconds, then ages every event queue (see Events.hpp: an event is kept
              *        until the end of the frame after the one it is sent in).
              * @return 0 on success (also when no scene is left), 1 if init() was
              *         not called or `dt` is negative or NaN (nothing is updated,
@@ -200,6 +210,8 @@ namespace metrov {
             [[nodiscard]] Events<T>& events() { return _services.get<Events<T>>(); }
 
         private:
+            void collectInput();
+
             // Declared before the scenes: destroyed after them, so a scene can
             // still use a service in onExit().
             Services _services;
@@ -207,6 +219,10 @@ namespace metrov {
             IPlatform* _platform = nullptr;
             // One per event type given to addEvents(): calls its queue's update().
             std::unordered_map<std::type_index, std::function<void()>> _ageEvents;
+            // Where step() stopped folding the raw input events into Input.
+            EventReader<KeyInput> _keyInputs;
+            EventReader<MouseButtonInput> _buttonInputs;
+            EventReader<MouseMoved> _mouseMoves;
             bool _initialized = false;
             bool _running = false;
             bool _quitOnWindowClose = true;

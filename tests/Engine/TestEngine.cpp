@@ -1351,4 +1351,174 @@ void run_engine_tests() {
         expect(engine.run() == 0);
         expect(width == 800_u);
     };
+
+    // ---- input
+
+    "init adds the input queues and the Input service"_test = [] {
+        Engine engine;
+        engine.init();
+        expect(engine.services().has<Events<KeyInput>>());
+        expect(engine.services().has<Events<MouseButtonInput>>());
+        expect(engine.services().has<Events<MouseMoved>>());
+        expect(engine.services().has<Input>());
+    };
+
+    "init keeps an Input added before it, and twice keeps the same"_test = [] {
+        Engine engine;
+        Input& mine = engine.addService<Input>();
+        engine.init();
+        expect(&engine.services().get<Input>() == &mine);
+        engine.init();
+        expect(&engine.services().get<Input>() == &mine);
+    };
+
+    "step folds the key events sent before it into Input"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.events<KeyInput>().send({Key::A, true});
+        engine.step(0.016);
+        const Input& input = engine.services().get<Input>();
+        expect(input.isDown(Key::A));
+        expect(input.wasPressed(Key::A));
+    };
+
+    "a key held stays down over the next steps, pressed only on the first"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.events<KeyInput>().send({Key::D, true});
+        engine.step(0.016);
+        engine.step(0.016);
+        const Input& input = engine.services().get<Input>();
+        expect(input.isDown(Key::D));
+        expect(!input.wasPressed(Key::D));   // each event is folded once
+        engine.events<KeyInput>().send({Key::D, false});
+        engine.step(0.016);
+        expect(!input.isDown(Key::D));
+        expect(input.wasReleased(Key::D));
+        engine.step(0.016);
+        expect(!input.wasReleased(Key::D));
+    };
+
+    "step folds mouse buttons and moves into Input"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.events<MouseButtonInput>().send({MouseButton::Right, true});
+        engine.events<MouseMoved>().send({3.0f, 4.0f});
+        engine.events<MouseMoved>().send({30.0f, 40.0f});
+        engine.step(0.016);
+        const Input& input = engine.services().get<Input>();
+        expect(input.wasPressed(MouseButton::Right));
+        expect(input.mousePosition().x == 30.0_f);
+        expect(input.mousePosition().y == 40.0_f);
+    };
+
+    "a system reads Input during the step that folded the events"_test = [] {
+        struct Reads : ECS::ISystem {
+            bool sawJump = false;
+            void update(ECS::Registry& registry, double) override {
+                sawJump = getService<Input>(registry).wasPressed(Key::Space);
+            }
+            const std::string name() const override { return "Reads"; }
+        };
+        Log log;
+        Engine engine;
+        engine.init();
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        Reads& reads = scene->systems().addSystem<Reads>(scene->registry());
+        engine.scenes().push(std::move(scene));
+        engine.events<KeyInput>().send({Key::Space, true});
+        engine.step(0.016);
+        expect(reads.sawJump);
+        engine.step(0.016);
+        expect(!reads.sawJump);
+    };
+
+    "a key event sent by a system is folded at the next step"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        scene->onUpdate = [a](double) {
+            if (a->updates == 1)
+                getService<Events<KeyInput>>(a->registry()).send({Key::E, true});
+        };
+        engine.scenes().push(std::move(scene));
+        engine.step(0.016);
+        expect(!engine.services().get<Input>().isDown(Key::E));
+        engine.step(0.016);
+        expect(engine.services().get<Input>().wasPressed(Key::E));
+    };
+
+    "step before init folds nothing"_test = [] {
+        Engine engine;
+        Input& input = engine.addService<Input>();
+        Events<KeyInput>& keys = engine.addEvents<KeyInput>();
+        keys.send({Key::A, true});
+        expect(engine.step(0.016) == 1);
+        expect(!input.isDown(Key::A));
+    };
+
+    "step without the Input service, or without the queues, still runs"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.events<KeyInput>().send({Key::A, true});
+        engine.services().clear();   // a host that removed every service
+        expect(engine.step(0.016) == 0);
+    };
+
+    "step with Input but no input queue keeps Input as the host set it"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.services().clear();
+        Input& input = engine.addService<Input>();
+        input.apply(KeyInput{Key::A, true});
+        expect(engine.step(0.016) == 0);
+        expect(input.isDown(Key::A));
+        expect(!input.wasPressed(Key::A));   // a new frame began
+    };
+
+    "input after shutdown and init starts again from the new queues"_test = [] {
+        Engine engine;
+        engine.init();
+        engine.events<KeyInput>().send({Key::A, true});
+        engine.events<KeyInput>().send({Key::A, false});
+        engine.step(0.016);
+        engine.shutdown();
+        engine.init();
+        engine.events<KeyInput>().send({Key::B, true});
+        engine.step(0.016);
+        const Input& input = engine.services().get<Input>();
+        expect(input.wasPressed(Key::B));
+        expect(!input.isDown(Key::A));
+    };
+
+    "run gives the platform's keys to the systems of the same frame"_test = [] {
+        // A platform that presses Space on its first poll.
+        class KeyPlatform : public IPlatform {
+            public:
+                void pollEvents(Services& services) override {
+                    if (polls++ == 0)
+                        services.get<Events<KeyInput>>().send({Key::Space, true});
+                }
+                int polls = 0;
+        };
+        Log log;
+        KeyPlatform platform;
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.setPlatform(&platform);
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        std::vector<bool> pressed;
+        scene->onUpdate = [&, a](double) {
+            pressed.push_back(getService<Input>(a->registry()).wasPressed(Key::Space));
+            if (a->updates == 2)
+                engine.scenes().pop();
+        };
+        engine.scenes().push(std::move(scene));
+        expect(engine.run() == 0);
+        expect(pressed == std::vector<bool>{true, false});
+    };
 }

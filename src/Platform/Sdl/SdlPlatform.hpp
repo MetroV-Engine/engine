@@ -12,7 +12,8 @@ namespace metrov {
     /**
      * @brief A host's window (the runtime's), made with SDL3, as the engine's IPlatform:
      *        closing it (or Ctrl+C) sends WindowCloseRequested, resizing it
-     *        sends WindowResized with its new size in pixels.
+     *        sends WindowResized with its new size in pixels, the keyboard
+     *        and the mouse send the raw input events (KeyInput...).
      *
      * Starts SDL's video when created and stops it when destroyed: anything
      * drawing in the window (the renderer) must be destroyed first.
@@ -32,9 +33,17 @@ namespace metrov {
             SdlPlatform& operator=(const SdlPlatform&) = delete;
 
             /**
-             * @brief Reads SDL's pending events: SDL_EVENT_QUIT sends
-             *        WindowCloseRequested, each pixel size change of this
-             *        window sends WindowResized. Other events are dropped.
+             * @brief Reads SDL's pending events and sends them into the
+             *        engine's queues (a queue that is missing is skipped):
+             *        - SDL_EVENT_QUIT: WindowCloseRequested;
+             *        - a pixel size change of this window: WindowResized;
+             *        - a key of this window going down or up: KeyInput (a
+             *          letter by what it types, any other key by its
+             *          position, see SdlKeys.hpp; repeats and keys the
+             *          engine does not know are dropped);
+             *        - a mouse button: MouseButtonInput; a move: MouseMoved,
+             *          in pixels of the window.
+             *        Other events are dropped.
              */
             void pollEvents(Services& services) override;
 

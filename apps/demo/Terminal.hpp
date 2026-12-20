@@ -2,6 +2,8 @@
 
 #include <curses.h>
 
+#include "Engine/Input/Keys.hpp"
+
 /**
  * @file
  * @brief The terminal, through curses: the demo's only "renderer" and
@@ -48,4 +50,26 @@ namespace demo {
         private:
             bool _started = false;
     };
+
+    /** @brief The engine's Key for a key read from the terminal (a letter, an arrow, Esc...); Key::Unknown otherwise. */
+    inline metrov::Key keyFromTerminal(int typed) {
+        if (typed >= 'a' && typed <= 'z')
+            return static_cast<metrov::Key>(static_cast<int>(metrov::Key::A) + (typed - 'a'));
+        if (typed >= 'A' && typed <= 'Z')
+            return static_cast<metrov::Key>(static_cast<int>(metrov::Key::A) + (typed - 'A'));
+        if (typed >= '0' && typed <= '9')
+            return static_cast<metrov::Key>(static_cast<int>(metrov::Key::Num0) + (typed - '0'));
+        switch (typed) {
+            case KEY_UP: return metrov::Key::Up;
+            case KEY_DOWN: return metrov::Key::Down;
+            case KEY_LEFT: return metrov::Key::Left;
+            case KEY_RIGHT: return metrov::Key::Right;
+            case 27: return metrov::Key::Escape;
+            case ' ': return metrov::Key::Space;
+            case '\n': case KEY_ENTER: return metrov::Key::Enter;
+            case '\t': return metrov::Key::Tab;
+            case KEY_BACKSPACE: case 127: return metrov::Key::Backspace;
+            default: return metrov::Key::Unknown;
+        }
+    }
 }

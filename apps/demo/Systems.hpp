@@ -1,10 +1,13 @@
 #pragma once
 
+#include <initializer_list>
 #include <string>
 
 #include "ECS/ECS.hpp"
 #include "Engine/Events/EngineEvents.hpp"
 #include "Engine/Events/Events.hpp"
+#include "Engine/Input/Input.hpp"
+#include "Engine/Input/InputEvents.hpp"
 #include "Engine/Services/Services.hpp"
 #include "demo/Components.hpp"
 #include "demo/Terminal.hpp"
@@ -12,7 +15,8 @@
 /**
  * @file
  * @brief The Sokoban's logic, as systems. A level file lists them by name,
- *        in this order: InputSystem, MoveSystem, ProgressSystem, RenderSystem.
+ *        in this order: TerminalInputSystem, InputSystem, MoveSystem,
+ *        ProgressSystem, RenderSystem.
  *
  * Registered with E_SYSTEM here, in the header: a system only chosen by its
  * name is referenced by no code, so its registration must be compiled into
@@ -45,34 +49,69 @@ namespace demo {
     }
 
     /**
-     * @brief Reads the keys (arrows, WASD or ZQSD) and writes the player's
-     *        MoveIntent; Esc or Ctrl+C asks the engine to quit (AppExit).
+     * @brief The demo's source of input: reads the keys typed in its terminal
+     *        and sends them as the engine's raw input events, as a window's
+     *        platform does. Ctrl+C sends WindowCloseRequested, as SDL does.
      *
-     * TEMPORARY: the game reads its keys from its own terminal, so it maps
-     * its quit key itself. Once the engine has its input service (#124), the
-     * quit action is bound to an input of the engine, and still sends AppExit.
+     * A terminal only tells which key was typed, never when it goes up: each
+     * key is sent as pressed then released, a tap. The engine folds the
+     * events into its Input at the start of the next step.
+     */
+    class TerminalInputSystem : public ECS::ISystem {
+        public:
+            void update(ECS::Registry& world, double) override {
+                if (!metrov::hasService<Terminal>(world) || !metrov::hasService<metrov::Events<metrov::KeyInput>>(world))
+                    return;   // no terminal (editor's Play): no input
+                Terminal& terminal = metrov::getService<Terminal>(world);
+                auto& keys = metrov::getService<metrov::Events<metrov::KeyInput>>(world);
+                for (int typed = terminal.readKey(); typed != ERR; typed = terminal.readKey()) {
+                    if (typed == CtrlC) {
+                        if (metrov::hasService<metrov::Events<metrov::WindowCloseRequested>>(world))
+                            metrov::getService<metrov::Events<metrov::WindowCloseRequested>>(world).send({});
+                        continue;
+                    }
+                    const metrov::Key key = keyFromTerminal(typed);
+                    if (key == metrov::Key::Unknown)
+                        continue;
+                    keys.send({key, true});
+                    keys.send({key, false});
+                }
+            }
+            const std::string name() const override { return "demo::TerminalInputSystem"; }
+
+        private:
+            static constexpr int CtrlC = 3;   // read as a key: the terminal is in raw mode
+    };
+
+    /**
+     * @brief Reads the engine's Input: the arrows, WASD or ZQSD write the
+     *        player's MoveIntent; Esc asks the engine to quit (AppExit).
      */
     class InputSystem : public ECS::ISystem {
         public:
             void update(ECS::Registry& world, double) override {
-                if (!metrov::hasService<Terminal>(world))
-                    return;   // no terminal (editor's Play): no input
-                Terminal& terminal = metrov::getService<Terminal>(world);
+                if (!metrov::hasService<metrov::Input>(world))
+                    return;
+                const metrov::Input& input = metrov::getService<metrov::Input>(world);
+                using metrov::Key;
+                const auto pressed = [&input](std::initializer_list<Key> keys) {
+                    for (const Key key : keys)
+                        if (input.wasPressed(key))
+                            return true;
+                    return false;
+                };
                 int dx = 0;
                 int dy = 0;
-                for (int key = terminal.readKey(); key != ERR; key = terminal.readKey()) {
-                    switch (key) {   // the last direction of the frame wins
-                        case KEY_UP: case 'w': case 'z': dx = 0; dy = -1; break;
-                        case KEY_DOWN: case 's': dx = 0; dy = 1; break;
-                        case KEY_LEFT: case 'a': case 'q': dx = -1; dy = 0; break;
-                        case KEY_RIGHT: case 'd': dx = 1; dy = 0; break;
-                        case QuitKey: case CtrlC:
-                            if (metrov::hasService<metrov::Events<metrov::AppExit>>(world))
-                                metrov::getService<metrov::Events<metrov::AppExit>>(world).send(metrov::AppExit{});
-                            break;
-                        default: break;
-                    }
-                }
+                if (pressed({Key::Up, Key::W, Key::Z}))
+                    dy = -1;
+                else if (pressed({Key::Down, Key::S}))
+                    dy = 1;
+                else if (pressed({Key::Left, Key::A, Key::Q}))
+                    dx = -1;
+                else if (pressed({Key::Right, Key::D}))
+                    dx = 1;
+                if (input.wasPressed(Key::Escape) && metrov::hasService<metrov::Events<metrov::AppExit>>(world))
+                    metrov::getService<metrov::Events<metrov::AppExit>>(world).send({});
                 for (auto [entity, player, intent] : world.view<Player, MoveIntent>()) {
                     (void)entity;
                     (void)player;
@@ -80,10 +119,6 @@ namespace demo {
                 }
             }
             const std::string name() const override { return "demo::InputSystem"; }
-
-        private:
-            static constexpr int QuitKey = 27;   // Esc
-            static constexpr int CtrlC = 3;      // read as a key: the terminal is in raw mode
     };
 
     /** @brief Applies the MoveIntent: moves the player, pushes a box; a wall or a second box blocks. */
@@ -188,6 +223,7 @@ namespace demo {
     };
 }
 
+E_SYSTEM(demo::TerminalInputSystem)
 E_SYSTEM(demo::InputSystem)
 E_SYSTEM(demo::MoveSystem)
 E_SYSTEM(demo::ProgressSystem)

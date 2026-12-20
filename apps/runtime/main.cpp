@@ -4,8 +4,8 @@
 //
 // It installs every game linked into the program (GameCatalog: their
 // services), builds a DataScene from the file (entities + the systems it
-// lists), pushes it and runs the engine's loop until a quit request (closing
-// the window, or the game through QuitRequest) or until no scene is left.
+// lists), pushes it and runs the engine's loop until the window is closed
+// (WindowCloseRequested), the game sends AppExit, or no scene is left.
 // A scene that draws (its file lists "drawSystems") gets a window and a
 // renderer, owned here: the engine only borrows them. It names no game:
 // which games it contains is chosen in CMake.
