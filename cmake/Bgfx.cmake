@@ -43,6 +43,16 @@ if(TARGET example-common)
   set_target_properties(example-common PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 
+# bimg_decode (image file decoding: PNG, DDS, KTX, EXR, AVIF...) is only linked
+# by bgfx's examples and texturec, both off; the engine loads images with stb.
+# Out of "all", it is built only if a target links it. If one does: on Windows,
+# its dav1d sources (C11, so MSVC's conforming preprocessor) fail on an
+# undefined __has_include_next in dav1d's msvc/stdatomic.h; build them with
+# /Zc:preprocessor- then.
+if(TARGET bimg_decode)
+  set_target_properties(bimg_decode PROPERTIES EXCLUDE_FROM_ALL TRUE)
+endif()
+
 # Only set by bgfx.cmake's installed config, not under FetchContent.
 set(BGFX_SHADER_INCLUDE_PATH ${bgfx_SOURCE_DIR}/bgfx/src)
 include(${bgfx_SOURCE_DIR}/cmake/bgfxToolUtils.cmake)
