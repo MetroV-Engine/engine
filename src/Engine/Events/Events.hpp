@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -27,8 +28,13 @@
  *   event it read; each read() gives only the newer ones, in the order they
  *   were sent. Each reader has its own position: several systems read the
  *   same events independently.
- * - **Missed events.** A reader that did not read for two frames misses the
- *   events dropped meanwhile: read() starts at the oldest event still kept.
+ * - **A reader that slept starts from now.** A reader that did not read
+ *   during the previous frame (a new one, or one whose scene was paused or
+ *   not on the stack) only reads the events of the current frame: the ones
+ *   sent since the last ageing, including those the platform or the host sent
+ *   before this step. What happened while it slept is not for it: the Escape
+ *   that closed a pause menu does not reopen it in the game below, the click
+ *   on "Play" does not reach the level it pushed.
  */
 namespace metrov {
     template<typename T>
@@ -108,6 +114,7 @@ namespace metrov {
                 _events.erase(_events.begin(), _events.begin() + static_cast<std::ptrdiff_t>(dropped));
                 _firstId += dropped;
                 _currentStart = _events.size();
+                ++_updates;
             }
 
             /** @brief Drops every event at once. Readers then find nothing to read. */
@@ -125,6 +132,10 @@ namespace metrov {
             [[nodiscard]] std::uint64_t firstId() const noexcept { return _firstId; }
             /** @brief Id the next event sent will get. */
             [[nodiscard]] std::uint64_t nextId() const noexcept { return _firstId + _events.size(); }
+            /** @brief Id of the first event of the current frame (sent since the last update()). */
+            [[nodiscard]] std::uint64_t currentFrameId() const noexcept { return _firstId + _currentStart; }
+            /** @brief Number of update() calls so far: the frame the queue is in. */
+            [[nodiscard]] std::uint64_t updates() const noexcept { return _updates; }
 
             /** @brief The event of that id; it must be kept (firstId() <= id < nextId()). */
             [[nodiscard]] const T& byId(std::uint64_t id) const {
@@ -135,34 +146,58 @@ namespace metrov {
             std::vector<T> _events;          // oldest first; the id of _events[i] is _firstId + i
             std::uint64_t _firstId = 0;
             std::size_t _currentStart = 0;   // index of the first event sent since the last update()
+            std::uint64_t _updates = 0;
     };
 
     /**
      * @brief Reads the events of one queue, each event once.
      *
      * Kept by whoever reads (a system as a member, a host): it remembers
-     * where it stopped. A new reader starts with every event still kept;
-     * skip() starts it from now instead.
+     * where it stopped. A new reader, or one that did not read during the
+     * previous frame, starts with the events of the current frame; skip()
+     * starts it from now instead.
+     *
+     * A host that reads after Engine::step() (the queues are aged at its end)
+     * calls skip() when it creates its reader: otherwise its first read comes
+     * after an ageing it did not see, and it only gets the current frame.
      */
     template<typename T>
     class EventReader {
         public:
             /**
-             * @brief The events sent since the last read (or still kept, for a new reader).
+             * @brief The events sent since the last read.
              *
-             * A reader that is ahead of the queue (the queue was replaced by a
-             * new one, whose ids start again at 0) reads every event kept.
+             * A reader that did not read during the previous frame (a new one,
+             * one whose scene was paused) gets only the events of the current
+             * frame (Events::currentFrameId() on). A reader that is ahead of the
+             * queue (the queue was replaced by a new one, whose ids start again
+             * at 0) reads every event kept.
              */
             EventRange<T> read(const Events<T>& events) {
-                const std::uint64_t begin = _next < events.firstId() || _next > events.nextId() ? events.firstId() : _next;
-                _next = events.nextId();
+                std::uint64_t begin = _next;
+                if (_next > events.nextId() || _readAt > events.updates()) {
+                    begin = events.firstId();   // a replaced queue
+                } else if (!_hasRead || _readAt + 1 < events.updates()) {
+                    begin = std::max(_next, events.currentFrameId());   // slept: only the current frame
+                } else if (_next < events.firstId()) {
+                    begin = events.firstId();
+                }
+                mark(events);
                 return EventRange<T>(events, begin, _next);
             }
 
             /** @brief Marks every event kept as read: the next read() gives only newer ones. */
-            void skip(const Events<T>& events) { _next = events.nextId(); }
+            void skip(const Events<T>& events) { mark(events); }
 
         private:
-            std::uint64_t _next = 0;   // id of the first event not read yet
+            void mark(const Events<T>& events) {
+                _next = events.nextId();
+                _readAt = events.updates();
+                _hasRead = true;
+            }
+
+            std::uint64_t _next = 0;     // id of the first event not read yet
+            std::uint64_t _readAt = 0;   // the queue's updates() at the last read
+            bool _hasRead = false;
     };
 }

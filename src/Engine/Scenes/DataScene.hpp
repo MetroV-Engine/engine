@@ -18,7 +18,8 @@ namespace metrov {
      *
      * The file describes what the scene holds: its entities, the names of its
      * systems (the "systems" block) and of its draw systems (the "drawSystems"
-     * block), in order. The code defines which ones exist (ECS::SystemCatalog,
+     * block), in order, and what it lets through to the scenes below it
+     * ("letsUpdateThrough", "letsDrawThrough": Scene's flags of the same name). The code defines which ones exist (ECS::SystemCatalog,
      * E_SYSTEM; DrawSystemCatalog, E_DRAW_SYSTEM).
      *
      * Built in two steps:
@@ -125,9 +126,10 @@ namespace metrov {
             void setDrawSystems(std::vector<std::string> drawSystems, serial::Report* report = nullptr);
 
             /**
-             * @brief Writes the scene to a scene file: its entities, and the
+             * @brief Writes the scene to a scene file: its entities, the
              *        systems and draw systems of its info() (the "systems" and
-             *        "drawSystems" blocks).
+             *        "drawSystems" blocks), and the scene's letsUpdateThrough /
+             *        letsDrawThrough (copied into info() first).
              *
              * Only the systems and draw systems that came from the data are
              * written, not the ones the code added (setup, onEnter of a

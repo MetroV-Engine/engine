@@ -15,10 +15,11 @@ types are keys of the scene files: `"metrov::Name"`, `"metrov::Uuid"`.
 
 | File | Content |
 | --- | --- |
-| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the top scene), `run()` (polls the platform, then calls `step` then `render`, until `stop()`, an `AppExit`, a window close or no scene is left), `setPlatform(platform)`, `setQuitOnWindowClose(bool)`, `addEvents<T>()` / `events<T>()`, `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
+| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `render()` (draws the scenes that show), `run()` (polls the platform, then calls `step` then `render`, until `stop()`, an `AppExit`, a window close or no scene is left), `setPlatform(platform)`, `setQuitOnWindowClose(bool)`, `addEvents<T>()` / `events<T>()`, `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` (the pace of `run()`), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
 | `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry`, `SystemManager` and `DrawPass`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks and `draw()` |
 | `Scenes/DataScene.hpp/.cpp` | `DataScene`: a scene built from a scene file (see below). `addDataScene(registry, id, file, setup)` registers one under an identifier |
-| `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active. `push(id)` builds a scene from its identifier |
+| `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active; overlays let the update or the drawing through to the scenes below. `push(id)` / `replace(id)` build a scene from its identifier |
+| `Scenes/SceneRequests.hpp` | `SceneRequests`: the service through which a system changes the stack (`push`, `pop`, `replaceWith`, `popAll`), applied by `step()`; `SceneRequestFailed` event |
 | `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
 | `Game/GameCatalog.hpp` | `GameCatalog` and `E_GAME`: the games in the program, and how each one prepares the Engine (see below) |
 | `Events/Events.hpp` | `Events<T>` (a queue of events of type T, kept two frames), `EventReader<T>` (reads each event once), `EventRange<T>` (see below) |
@@ -75,7 +76,7 @@ render.resize(1280, 720);                        // the viewport the draw system
 render.loadFont("DejaVuSans.ttf", 24.0f);        // optional: font() is null without it
 engine.scenes().push("level1");
 engine.step(dt);                                 // update
-engine.render();                                 // draw the top scene
+engine.render();                                 // draw the scenes that show
 ```
 
 - **Who owns what.** The host owns the renderer (and the window behind it).
@@ -86,7 +87,8 @@ engine.render();                                 // draw the top scene
   services after the scenes; create the renderer before the Engine, or call
   `shutdown()` before destroying the renderer.
 - **The frame.** `render()` calls `beginFrame(clearColor())`, the `draw()` of
-  the scene on top of the stack (the scenes below are not drawn), then
+  the scenes that show (the top one, over the scenes it lets the drawing
+  through to: see [Scene stack](#scene-stack-overlays-and-scene-changes)), then
   `endFrame()`. `run()` calls it after `step(dt)` every frame; `step()` never
   draws, so a host with its own loop calls `step(dt)` then `render()`.
   Without a `RenderService` or without a scene, `render()` does nothing: a
@@ -210,10 +212,13 @@ runs, so the order of the frame stays the order of the systems.
 - A system that runs before the sender in the frame gets the event in the
   next frame. Nothing is lost as long as the reader runs at least every
   other frame.
-- A reader that does not read for two frames misses the events dropped in
-  between. A scene paused under another one is not updated: its systems
-  read nothing while it is paused (#111 decides what a scene does when it
-  resumes).
+- A reader that did not read during the previous frame (a new one, or one
+  whose scene was paused or just pushed) only reads the events of the
+  current frame, the ones sent since the last ageing. What happened while it
+  slept is not for it: the Escape that closed a pause menu does not reopen
+  it in the game below, the click on "Play" does not reach the level it
+  pushed. A host that reads after `step()` calls `reader.skip(queue)` when it
+  creates its reader, or its first read only gets the current frame.
 - `addEvents<T>()` keeps a queue already there (even one added with
   `addService`) and ages it from then on. `events<T>()` returns it, and
   throws when it was never added. `step()` before `init()` ages nothing.
@@ -322,6 +327,55 @@ engine.setMaxFrameTime(0.25);    // the default: after a long pause, a frame get
   it is: a host with its own loop (the editor) sets its own pace.
 - One rate for everything for now. A fixed simulation step (physics at 60 Hz
   while the rendering goes faster) can be added later beside it.
+
+## Scene stack: overlays and scene changes
+
+The scenes are a stack (`engine.scenes()`). The top one always runs and is
+always drawn. What happens to the scenes below depends on the scenes above
+them, each one saying what it lets through:
+
+| `Scene` flag | The scene below… | Example |
+|---|---|---|
+| neither (default) | is frozen and hidden | a new level, a full-screen menu |
+| `letsDrawThrough` | is drawn under it, but frozen | a pause menu over the level |
+| `letsUpdateThrough` + `letsDrawThrough` | keeps running and is drawn | a HUD over the level |
+
+It goes down the stack: below a scene that lets something through, the next
+one decides in turn. A `DataScene` reads both flags from its file
+(`"letsUpdateThrough": true`, `"letsDrawThrough": true`, absent: false) and
+`save()` writes them back.
+
+- **Update order: top first.** `step()` updates the scenes that run from the
+  top down, so a HUD sees the input before the level and can
+  `input.consume(MouseButton::Left)` a click on one of its buttons.
+- **Draw order: bottom first.** `render()` draws them from the bottom up, so
+  the overlay is drawn over the level.
+- `onPause()` / `onResume()` still mean "no longer / again on top", whatever
+  the flags.
+
+**Changing scene from a system.** A system cannot change the stack on the
+spot: popping its own scene during its update would destroy the system that
+is running. It writes a request into the `SceneRequests` service (added by
+`init()`); `step()` applies the requests after the update, in the order they
+were made:
+
+```cpp
+auto& requests = getService<SceneRequests>(registry);
+requests.push("pause");          // a menu over the game
+requests.pop();                  // close it
+requests.replaceWith("level2");  // the next level: the current one is popped, level2 pushed
+requests.popAll();               // no scene left: run() ends after this frame
+```
+
+- An id that cannot be created (unknown, a scene file that does not load)
+  changes nothing (`replaceWith` pops nothing). It is printed on `std::cerr`
+  and sent as a `SceneRequestFailed` event, which a menu can read to say
+  "level not found".
+- A request made while the requests are applied (in a scene's `onEnter()`)
+  is applied at the next `step()`. `requests.cancel()` drops the ones not
+  applied yet; `shutdown()` drops them too.
+- A host (the editor, a test) changes the stack directly through
+  `engine.scenes()`, between two frames.
 
 ## Scenes made of data: `DataScene`
 

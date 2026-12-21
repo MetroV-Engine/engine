@@ -3,8 +3,10 @@
 #include <memory>
 #include <string>
 
+#include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
 #include "Support/RecordingScene.hpp"
+#include "Support/SpyRenderer.hpp"
 
 using namespace boost::ut;
 using namespace metrov;
@@ -64,6 +66,21 @@ void run_scene_manager_tests() {
         scenes.push(make("A", log));
         scenes.push(nullptr);
         expect(log == Log{"A:onEnter"}); // A was not paused
+        expect(scenes.top()->name() == std::string("A"));
+    };
+
+    "push of an empty unique_ptr is ignored, without running the initializer"_test = [] {
+        Log log;
+        int calls = 0;
+        SceneManager scenes;
+        scenes.setInitializer([&calls](Scene&) { ++calls; });
+        scenes.push(make("A", log));
+        log.clear();
+
+        scenes.push(std::unique_ptr<Scene>{});
+
+        expect(calls == 1);
+        expect(log.empty());   // A is not paused
         expect(scenes.top()->name() == std::string("A"));
     };
 
@@ -204,37 +221,84 @@ void run_scene_manager_tests() {
         expect(b->updates == 1);
     };
 
-    "update runs a covered scene that asks for it, below the top one"_test = [] {
+    "update runs the scene below a top scene that lets the update through, top first"_test = [] {
         Log log;
         SceneManager scenes;
         auto bottom = make("A", log);
-        bottom->updatesWhenCovered = true;
         RecordingScene* a = bottom.get();
+        auto top = make("B", log);
+        top->letsUpdateThrough = true;
         scenes.push(std::move(bottom));
-        scenes.push(make("B", log));
+        scenes.push(std::move(top));
         log.clear();
 
         scenes.update(0.1);
 
         expect(a->updates == 1);
         expect(a->lastDt == 0.1);
-        expect(log == Log{"A:update", "B:update"}); // bottom to top
+        expect(log == Log{"B:update", "A:update"}); // top to bottom: a HUD sees the input first
     };
 
-    "update only runs the covered scenes that ask for it"_test = [] {
+    "the update goes down while each scene lets it through, and stops at one that does not"_test = [] {
         Log log;
         SceneManager scenes;
-        auto a = make("A", log);
-        auto b = make("B", log);
-        b->updatesWhenCovered = true;
-        scenes.push(std::move(a));
-        scenes.push(std::move(b));
-        scenes.push(make("C", log));
+        scenes.push(make("A", log));
+        scenes.push(make("B", log));   // lets nothing through: A is not reached
+        auto c = make("C", log);
+        c->letsUpdateThrough = true;
+        scenes.push(std::move(c));
+        auto d = make("D", log);
+        d->letsUpdateThrough = true;
+        scenes.push(std::move(d));
         log.clear();
 
         scenes.update(1.0);
 
-        expect(log == Log{"B:update", "C:update"});
+        expect(log == Log{"D:update", "C:update", "B:update"});
+    };
+
+    "a covered scene's own letsUpdateThrough does not make it update"_test = [] {
+        Log log;
+        SceneManager scenes;
+        auto bottom = make("A", log);
+        bottom->letsUpdateThrough = true;   // about the scenes below A, there are none
+        auto middle = make("B", log);
+        middle->letsUpdateThrough = true;
+        scenes.push(std::move(bottom));
+        scenes.push(std::move(middle));
+        scenes.push(make("C", log));        // lets nothing through
+        log.clear();
+
+        scenes.update(1.0);
+
+        expect(log == Log{"C:update"});
+    };
+
+    "letsDrawThrough alone does not let the update through"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.push(make("A", log));
+        auto pause = make("Pause", log);
+        pause->letsDrawThrough = true;
+        scenes.push(std::move(pause));
+        log.clear();
+
+        scenes.update(1.0);
+
+        expect(log == Log{"Pause:update"});
+    };
+
+    "the bottom scene letting the update through changes nothing"_test = [] {
+        Log log;
+        SceneManager scenes;
+        auto only = make("A", log);
+        only->letsUpdateThrough = true;
+        scenes.push(std::move(only));
+        log.clear();
+
+        scenes.update(1.0);
+
+        expect(log == Log{"A:update"});
     };
 
     "update of the manager accepts a zero dt"_test = [] {
@@ -289,6 +353,197 @@ void run_scene_manager_tests() {
         scenes.update(1.0);
 
         expect(scenes.top()->name() == std::string("B"));
+    };
+
+    // ---- draw
+
+    "draw on an empty manager does nothing"_test = [] {
+        SpyRenderer renderer;
+        RenderService render(renderer, "");
+        SceneManager scenes;
+        scenes.draw(render);
+        expect(renderer.null().recorded().empty());
+    };
+
+    "draw draws only the top scene by default"_test = [] {
+        Log log;
+        SpyRenderer renderer;
+        RenderService render(renderer, "");
+        SceneManager scenes;
+        auto bottom = make("A", log);
+        RecordingScene* a = bottom.get();
+        auto top = make("B", log);
+        RecordingScene* b = top.get();
+        scenes.push(std::move(bottom));
+        scenes.push(std::move(top));
+
+        scenes.draw(render);
+
+        expect(a->draws == 0);
+        expect(b->draws == 1);
+    };
+
+    "draw draws the scenes a top scene lets the drawing through to, bottom first"_test = [] {
+        Log log;
+        Log drawn;
+        SpyRenderer renderer;
+        RenderService render(renderer, "");
+        SceneManager scenes;
+        auto level = make("Level", log);
+        level->onDraw = [&drawn] { drawn.push_back("Level"); };
+        auto pause = make("Pause", log);
+        pause->letsDrawThrough = true;
+        pause->onDraw = [&drawn] { drawn.push_back("Pause"); };
+        scenes.push(std::move(level));
+        scenes.push(std::move(pause));
+
+        scenes.draw(render);
+
+        expect(drawn == Log{"Level", "Pause"});
+    };
+
+    "the drawing goes down while each scene lets it through, and stops at one that does not"_test = [] {
+        Log log;
+        Log drawn;
+        SpyRenderer renderer;
+        RenderService render(renderer, "");
+        SceneManager scenes;
+        for (const char* name : {"A", "B", "C", "D"}) {
+            auto scene = make(name, log);
+            scene->letsDrawThrough = std::string(name) != "B" && std::string(name) != "A";
+            scene->onDraw = [&drawn, name] { drawn.push_back(name); };
+            scenes.push(std::move(scene));
+        }
+
+        scenes.draw(render);
+
+        expect(drawn == Log{"B", "C", "D"});   // B lets nothing through: A is hidden
+    };
+
+    "letsUpdateThrough alone does not let the drawing through"_test = [] {
+        Log log;
+        SpyRenderer renderer;
+        RenderService render(renderer, "");
+        SceneManager scenes;
+        auto bottom = make("A", log);
+        RecordingScene* a = bottom.get();
+        auto top = make("B", log);
+        top->letsUpdateThrough = true;
+        scenes.push(std::move(bottom));
+        scenes.push(std::move(top));
+
+        scenes.draw(render);
+
+        expect(a->draws == 0);
+    };
+
+    "draw never updates a scene"_test = [] {
+        Log log;
+        SpyRenderer renderer;
+        RenderService render(renderer, "");
+        SceneManager scenes;
+        auto scene = make("A", log);
+        RecordingScene* a = scene.get();
+        scenes.push(std::move(scene));
+        log.clear();
+
+        scenes.draw(render);
+
+        expect(a->updates == 0);
+        expect(log.empty());
+    };
+
+    // ---- replace
+
+    "replace exits the top scene and enters the new one, without resuming the one below"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.push(make("A", log));
+        scenes.push(make("B", log));
+        log.clear();
+
+        scenes.replace(make("C", log));
+
+        expect(log == Log{"B:onExit", "C:onEnter"});
+        expect(scenes.top()->name() == std::string("C"));
+        std::vector<std::string> seen;
+        scenes.forEach([&seen](Scene& scene) { seen.push_back(scene.name()); });
+        expect(seen == std::vector<std::string>{"A", "C"});
+    };
+
+    "replace on an empty manager is a push"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.replace(make("A", log));
+        expect(log == Log{"A:onEnter"});
+        expect(scenes.top()->name() == std::string("A"));
+    };
+
+    "replace with a null scene changes nothing"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.push(make("A", log));
+        log.clear();
+
+        scenes.replace(std::unique_ptr<Scene>{});
+
+        expect(log.empty());
+        expect(scenes.top()->name() == std::string("A"));
+    };
+
+    "replace runs the initializer on the new scene before its onEnter"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.push(make("A", log));
+        scenes.setInitializer([&log](Scene& scene) { log.push_back(scene.name() + ":init"); });
+        log.clear();
+
+        scenes.replace(make("B", log));
+
+        expect(log == Log{"A:onExit", "B:init", "B:onEnter"});
+    };
+
+    "replace by id creates the scene, then replaces the top one"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.registry().add("level2", [&log] { return std::make_unique<RecordingScene>("Level2", log); });
+        scenes.push(make("Level1", log));
+        log.clear();
+
+        expect(scenes.replace("level2"));
+
+        expect(log == Log{"Level1:onExit", "Level2:onEnter"});
+        expect(scenes.top()->name() == std::string("Level2"));
+    };
+
+    "replace by id of an unknown id returns false and pops nothing"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.push(make("A", log));
+        log.clear();
+
+        expect(!scenes.replace("nope"));
+
+        expect(log.empty());
+        expect(scenes.top()->name() == std::string("A"));
+    };
+
+    "replace by id with a factory returning nothing returns false and pops nothing"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.registry().add("empty", [] { return std::unique_ptr<Scene>{}; });
+        scenes.push(make("A", log));
+
+        expect(!scenes.replace("empty"));
+        expect(scenes.top()->name() == std::string("A"));
+    };
+
+    "replace by id on an empty manager pushes the scene"_test = [] {
+        Log log;
+        SceneManager scenes;
+        scenes.registry().add("a", [&log] { return std::make_unique<RecordingScene>("A", log); });
+        expect(scenes.replace("a"));
+        expect(scenes.top()->name() == std::string("A"));
     };
 
     // ---- push by id

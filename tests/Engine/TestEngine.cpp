@@ -11,6 +11,7 @@
 
 #include "Engine/Engine.hpp"
 #include "Engine/Platform/IPlatform.hpp"
+#include "Support/CaptureCerr.hpp"
 #include "Support/RecordingScene.hpp"
 #include "Support/SpyRenderer.hpp"
 #include "Support/TestDrawSystems.hpp"
@@ -1520,5 +1521,355 @@ void run_engine_tests() {
         engine.scenes().push(std::move(scene));
         expect(engine.run() == 0);
         expect(pressed == std::vector<bool>{true, false});
+    };
+
+    // ---- scene requests (SceneRequests, applied by step)
+
+    "init adds the SceneRequests service and the SceneRequestFailed queue"_test = [] {
+        Engine engine;
+        engine.init();
+        expect(engine.services().has<SceneRequests>());
+        expect(engine.services().has<Events<SceneRequestFailed>>());
+    };
+
+    "init again keeps the SceneRequests and the requests not applied yet"_test = [] {
+        Engine engine;
+        engine.init();
+        SceneRequests* requests = &engine.services().get<SceneRequests>();
+        requests->push("menu");
+        engine.init();
+        expect(&engine.services().get<SceneRequests>() == requests);
+        expect(requests->size() == 1_ul);
+    };
+
+    "step with no request changes nothing on the stack"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        log.clear();
+
+        engine.step(0.016);
+
+        expect(log == Log{"A:update"});
+        expect(engine.scenes().top()->name() == std::string("A"));
+    };
+
+    "a push request is applied after the update: the new scene runs from the next step"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("menu", [&log] { return std::make_unique<RecordingScene>("Menu", log); });
+        auto game = std::make_unique<RecordingScene>("Game", log);
+        game->onUpdate = [&engine](double) { engine.services().get<SceneRequests>().push("menu"); };
+        engine.scenes().push(std::move(game));
+        log.clear();
+
+        engine.step(0.016);
+        expect(log == Log{"Game:update", "Game:onPause", "Menu:onEnter"});
+        expect(engine.services().get<SceneRequests>().empty());
+
+        log.clear();
+        engine.step(0.016);
+        expect(log == Log{"Menu:update"});
+    };
+
+    "a scene that asks to pop itself finishes its update first"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().push(std::make_unique<RecordingScene>("Game", log));
+        auto menu = std::make_unique<RecordingScene>("Menu", log);
+        menu->onUpdate = [&engine, &log](double) {
+            engine.services().get<SceneRequests>().pop();
+            log.push_back("Menu:after request");   // still alive: nothing popped yet
+        };
+        engine.scenes().push(std::move(menu));
+        log.clear();
+
+        engine.step(0.016);
+
+        expect(log == Log{"Menu:update", "Menu:after request", "Menu:onExit", "Game:onResume"});
+    };
+
+    "a replaceWith request swaps the top scene for the new one"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("level2", [&log] { return std::make_unique<RecordingScene>("Level2", log); });
+        auto level1 = std::make_unique<RecordingScene>("Level1", log);
+        level1->onUpdate = [&engine](double) { engine.services().get<SceneRequests>().replaceWith("level2"); };
+        engine.scenes().push(std::move(level1));
+        log.clear();
+
+        engine.step(0.016);
+
+        expect(log == Log{"Level1:update", "Level1:onExit", "Level2:onEnter"});
+        expect(engine.scenes().top()->name() == std::string("Level2"));
+    };
+
+    "a popAll request empties the stack, and run ends after that frame"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        auto b = std::make_unique<RecordingScene>("B", log);
+        b->onUpdate = [&engine](double) { engine.services().get<SceneRequests>().popAll(); };
+        engine.scenes().push(std::move(b));
+        log.clear();
+
+        expect(engine.run() == 0);
+
+        expect(engine.scenes().empty());
+        expect(log == Log{"B:update", "B:onExit", "A:onExit"});   // like clear(): nothing is resumed
+    };
+
+    "run ends when a pop request removes the last scene"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.setTargetFrameRate(0.0);
+        auto scene = std::make_unique<RecordingScene>("A", log);
+        RecordingScene* a = scene.get();
+        scene->onUpdate = [&engine, a](double) {
+            if (a->updates == 3)
+                engine.services().get<SceneRequests>().pop();
+        };
+        engine.scenes().push(std::move(scene));
+
+        expect(engine.run() == 0);
+        expect(engine.scenes().empty());
+    };
+
+    "several requests of one frame are applied in the order they were made"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("a", [&log] { return std::make_unique<RecordingScene>("A", log); });
+        engine.scenes().registry().add("b", [&log] { return std::make_unique<RecordingScene>("B", log); });
+        SceneRequests& requests = engine.services().get<SceneRequests>();
+        requests.push("a");
+        requests.push("b");
+        requests.pop();
+        requests.replaceWith("b");
+
+        engine.step(0.0);
+
+        expect(log == Log{"A:onEnter", "A:onPause", "B:onEnter", "B:onExit", "A:onResume", "A:onExit",
+                          "B:onEnter"});
+        std::vector<std::string> stack;
+        engine.scenes().forEach([&stack](Scene& scene) { stack.push_back(scene.name()); });
+        expect(stack == std::vector<std::string>{"B"});
+    };
+
+    "a push asked after popAll in the same frame still happens"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("menu", [&log] { return std::make_unique<RecordingScene>("Menu", log); });
+        engine.scenes().push(std::make_unique<RecordingScene>("Game", log));
+        SceneRequests& requests = engine.services().get<SceneRequests>();
+        requests.popAll();
+        requests.push("menu");
+
+        engine.step(0.0);
+
+        expect(engine.scenes().top()->name() == std::string("Menu"));
+    };
+
+    "a request with an unknown id changes nothing, is printed and sent as SceneRequestFailed"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        SceneRequests& requests = engine.services().get<SceneRequests>();
+        requests.replaceWith("nope");
+        requests.push("missing");
+        EventReader<SceneRequestFailed> failures;   // a host reads after the step: it starts awake
+        failures.skip(engine.events<SceneRequestFailed>());
+        log.clear();
+
+        CaptureCerr cerr;
+        engine.step(0.0);
+
+        expect(log == Log{"A:update"});   // nothing popped, nothing pushed
+        expect(cerr.count("cannot create the scene 'nope'") == 1_ul);
+        expect(cerr.count("cannot create the scene 'missing'") == 1_ul);
+        std::vector<SceneRequests::Request> failed;
+        for (const SceneRequestFailed& failure : failures.read(engine.events<SceneRequestFailed>()))
+            failed.push_back(failure.request);
+        expect(failed == std::vector<SceneRequests::Request>{{SceneRequests::Kind::ReplaceWith, "nope"},
+                                                             {SceneRequests::Kind::Push, "missing"}});
+    };
+
+    "a failed request does not stop the ones after it"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("b", [&log] { return std::make_unique<RecordingScene>("B", log); });
+        engine.scenes().push(std::make_unique<RecordingScene>("A", log));
+        SceneRequests& requests = engine.services().get<SceneRequests>();
+        requests.push("nope");
+        requests.push("b");
+
+        CaptureCerr cerr;
+        engine.step(0.0);
+
+        expect(engine.scenes().top()->name() == std::string("B"));
+    };
+
+    "pop and popAll on an empty stack change nothing and report no failure"_test = [] {
+        Engine engine;
+        engine.init();
+        SceneRequests& requests = engine.services().get<SceneRequests>();
+        requests.pop();
+        requests.popAll();
+        EventReader<SceneRequestFailed> failures;
+        failures.skip(engine.events<SceneRequestFailed>());
+
+        expect(engine.step(0.0) == 0);
+
+        expect(engine.scenes().empty());
+        expect(failures.read(engine.events<SceneRequestFailed>()).empty());
+    };
+
+    "a request made while the requests are applied waits for the next step"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("b", [&log] { return std::make_unique<RecordingScene>("B", log); });
+        engine.scenes().registry().add("a", [&log] { return std::make_unique<RecordingScene>("A", log); });
+        // Stands in for A's onEnter: the initializer runs while A is being pushed.
+        engine.scenes().setInitializer([&engine](Scene& scene) {
+            engine.services().injectInto(scene.registry());
+            if (scene.name() == "A")
+                engine.services().get<SceneRequests>().push("b");
+        });
+        engine.services().get<SceneRequests>().push("a");
+
+        engine.step(0.0);
+        expect(engine.scenes().top()->name() == std::string("A"));
+        expect(engine.services().get<SceneRequests>().size() == 1_ul);
+
+        engine.step(0.0);
+        expect(engine.scenes().top()->name() == std::string("B"));
+    };
+
+    "step before init applies no request"_test = [] {
+        Log log;
+        Engine engine;
+        engine.scenes().registry().add("a", [&log] { return std::make_unique<RecordingScene>("A", log); });
+        engine.services().set<SceneRequests>().push("a");
+
+        expect(engine.step(0.0) == 1);
+        expect(engine.scenes().empty());
+    };
+
+    "shutdown drops the requests not applied yet"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.scenes().registry().add("a", [&log] { return std::make_unique<RecordingScene>("A", log); });
+        engine.services().get<SceneRequests>().push("a");
+
+        engine.shutdown();
+        engine.init();
+        engine.step(0.0);
+
+        expect(engine.scenes().empty());
+    };
+
+    "the scene below does not see the event that closed the menu above it"_test = [] {
+        // The pause menu pops itself on a KeyInput; the game resumes the next
+        // frame, while that event is still kept: its reader must not read it.
+        struct Seen { std::vector<int> keys; };
+        Log log;
+        Engine engine;
+        engine.init();
+        Seen seen;
+        auto game = std::make_unique<RecordingScene>("Game", log);
+        auto gameReader = std::make_shared<EventReader<KeyInput>>();
+        game->onUpdate = [&engine, &seen, gameReader](double) {
+            for (const KeyInput& key : gameReader->read(engine.events<KeyInput>()))
+                seen.keys.push_back(static_cast<int>(key.key));
+        };
+        engine.scenes().push(std::move(game));
+        engine.step(0.0);                      // the game reads once, then the menu opens
+        auto menu = std::make_unique<RecordingScene>("Menu", log);
+        auto menuReader = std::make_shared<EventReader<KeyInput>>();
+        menu->onUpdate = [&engine, menuReader](double) {
+            if (!menuReader->read(engine.events<KeyInput>()).empty())
+                engine.services().get<SceneRequests>().pop();
+        };
+        engine.scenes().push(std::move(menu));
+        engine.step(0.0);                      // the menu runs, the game sleeps
+
+        engine.events<KeyInput>().send({Key::Escape, true});
+        engine.step(0.0);                      // the menu reads Escape and pops itself
+        expect(engine.scenes().top()->name() == std::string("Game"));
+
+        engine.step(0.0);                      // the game runs again: Escape is still kept
+        expect(seen.keys.empty());
+
+        engine.events<KeyInput>().send({Key::Space, true});
+        engine.step(0.0);
+        expect(seen.keys == std::vector<int>{static_cast<int>(Key::Space)});
+    };
+
+    // ---- overlays (letsUpdateThrough, letsDrawThrough)
+
+    "a HUD above the level updates first and can consume a click before the level sees it"_test = [] {
+        Log log;
+        Engine engine;
+        engine.init();
+        bool levelSawClick = false;
+        auto level = std::make_unique<RecordingScene>("Level", log);
+        level->onUpdate = [&engine, &levelSawClick](double) {
+            levelSawClick = engine.services().get<Input>().wasPressed(MouseButton::Left);
+        };
+        auto hud = std::make_unique<RecordingScene>("Hud", log);
+        hud->letsUpdateThrough = true;
+        hud->letsDrawThrough = true;
+        hud->onUpdate = [&engine](double) {
+            Input& input = engine.services().get<Input>();
+            if (input.wasPressed(MouseButton::Left))
+                input.consume(MouseButton::Left);   // the click was on a button of the HUD
+        };
+        engine.scenes().push(std::move(level));
+        engine.scenes().push(std::move(hud));
+        log.clear();
+
+        engine.events<MouseButtonInput>().send({MouseButton::Left, true});
+        engine.step(0.016);
+
+        expect(log == Log{"Hud:update", "Level:update"});
+        expect(!levelSawClick);
+    };
+
+    "render draws the level below a pause menu that lets the drawing through, then the menu"_test = [] {
+        drawtest::DrawLog::clear();
+        SpyRenderer renderer;
+        Log log;
+        Engine engine;
+        engine.init();
+        engine.addService<RenderService>(renderer, "");
+        auto level = std::make_unique<RecordingScene>("Level", log);
+        level->drawPass().add("drawtest::First");
+        RecordingScene* levelScene = level.get();
+        auto pause = std::make_unique<RecordingScene>("Pause", log);
+        pause->drawPass().add("drawtest::Second");
+        pause->letsDrawThrough = true;   // but not the update: the level is frozen
+        engine.scenes().push(std::move(level));
+        engine.scenes().push(std::move(pause));
+
+        engine.step(0.016);
+        engine.render();
+
+        expect(drawtest::DrawLog::calls == Log{"drawtest::First", "drawtest::Second"});
+        expect(levelScene->updates == 0);
+        expect(renderer.beginFrames == 1);
+        expect(renderer.endFrames == 1);
+        engine.shutdown();
     };
 }

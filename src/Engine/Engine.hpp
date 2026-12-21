@@ -14,6 +14,7 @@
 #include "Engine/Platform/IPlatform.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
+#include "Engine/Scenes/SceneRequests.hpp"
 #include "Engine/Services/Services.hpp"
 
 namespace metrov {
@@ -40,6 +41,12 @@ namespace metrov {
      * start of each step() the engine folds the new ones into the Input
      * service, which the systems read. init() adds the queues and Input.
      *
+     * Scenes (Engine/Scenes/): the scene stack is updated from the top down
+     * and drawn from the bottom up, through the scenes that let it through
+     * (Scene::letsUpdateThrough, Scene::letsDrawThrough). A system changes
+     * the stack through the SceneRequests service (added by init()); step()
+     * applies the requests once the scenes are updated.
+     *
      * Usage:
      * @code
      * Engine engine;
@@ -62,8 +69,8 @@ namespace metrov {
              * @brief Initializes the engine. Must be called before run() / step().
              *        Adds the queues of the engine's events (AppExit,
              *        WindowCloseRequested, WindowResized, KeyInput,
-             *        MouseButtonInput, MouseMoved) and the Input service, if
-             *        they are not there yet.
+             *        MouseButtonInput, MouseMoved, SceneRequestFailed) and the
+             *        Input and SceneRequests services, if they are not there yet.
              * @return 0 on success, non-zero on failure.
              */
             int init();
@@ -71,8 +78,15 @@ namespace metrov {
             /**
              * @brief Runs one frame: folds the new raw input events into the
              *        Input service (beginFrame() first), updates the scenes
-             *        with `dt` seconds, then ages every event queue (see Events.hpp: an event is kept
-             *        until the end of the frame after the one it is sent in).
+             *        with `dt` seconds (SceneManager::update()), applies the
+             *        SceneRequests made so far, in order, then ages every event
+             *        queue (see Events.hpp: an event is kept until the end of
+             *        the frame after the one it is sent in).
+             *
+             * A request whose scene cannot be created changes nothing: it is
+             * printed on std::cerr and sent as a SceneRequestFailed event. A
+             * request made while the requests are applied (in a scene's
+             * onEnter()) is applied at the next step.
              * @return 0 on success (also when no scene is left), 1 if init() was
              *         not called or `dt` is negative or NaN (nothing is updated,
              *         no queue is aged).
@@ -80,11 +94,12 @@ namespace metrov {
             int step(double dt);
 
             /**
-             * @brief Draws one frame: the scene on top of the stack, through the
+             * @brief Draws one frame: the scenes that show, through the
              *        RenderService's renderer.
              *
-             * beginFrame(clearColor()), the top scene's draw(), endFrame(). The
-             * scenes below the top one are not drawn. Never updates anything.
+             * beginFrame(clearColor()), SceneManager::draw() (the top scene,
+             * over the scenes it lets the drawing through to), endFrame().
+             * Never updates anything.
              * Without a RenderService or without a scene, does nothing (a
              * headless game keeps working). An exception of a draw system
              * propagates, after endFrame().
@@ -211,6 +226,7 @@ namespace metrov {
 
         private:
             void collectInput();
+            void applySceneRequests();
 
             // Declared before the scenes: destroyed after them, so a scene can
             // still use a service in onExit().

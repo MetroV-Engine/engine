@@ -39,6 +39,8 @@ namespace metrov {
         if (!ok)
             return nullptr;
         scene->_report = std::move(loaded);
+        scene->letsUpdateThrough = scene->_info.letsUpdateThrough;
+        scene->letsDrawThrough = scene->_info.letsDrawThrough;
         return scene;
     }
 
@@ -64,6 +66,8 @@ namespace metrov {
         serial::SaveOptions options;
         options.assignMissingUuids = true;
         serial::Report saved;
+        _info.letsUpdateThrough = letsUpdateThrough;   // the scene's own flags are the ones in use
+        _info.letsDrawThrough = letsDrawThrough;
         const bool ok = serial::saveFile(registry(), file, &saved, options, &_info);
         publish(name(), saved, report);
         return ok;

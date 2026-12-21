@@ -88,6 +88,19 @@ namespace metrov::serial {
             return true;
         }
 
+        // Reads an optional boolean ("letsDrawThrough"). Not a boolean: a
+        // warning, and the value stays false.
+        void readFlag(const Json& doc, const char* key, bool& flag, Report& report) {
+            if (!doc.contains(key)) {
+                return;
+            }
+            if (!doc[key].is_boolean()) {
+                report.warnings.push_back(std::string("'") + key + "' must be true or false, taken as false");
+                return;
+            }
+            flag = doc[key].get<bool>();
+        }
+
         // Checks the whole text before anything is created. Returns false and
         // reports every problem found.
         bool validate(const Json& doc, std::vector<PendingEntity>& pending, const std::unordered_set<Uuid>& existing,
@@ -113,6 +126,8 @@ namespace metrov::serial {
 
             bool valid = readNames(doc, "systems", "system", info.systems, report);
             valid = readNames(doc, "drawSystems", "draw system", info.drawSystems, report) && valid;
+            readFlag(doc, "letsUpdateThrough", info.letsUpdateThrough, report);
+            readFlag(doc, "letsDrawThrough", info.letsDrawThrough, report);
             std::unordered_set<Uuid> seen;
             std::size_t position = 0;
             for (const Json& item : doc["entities"]) {
@@ -257,6 +272,12 @@ namespace metrov::serial {
             if (scene) {
                 doc["systems"] = scene->systems;   // before the entities: short, read first by a human
                 doc["drawSystems"] = scene->drawSystems;
+                if (scene->letsUpdateThrough) {
+                    doc["letsUpdateThrough"] = true;
+                }
+                if (scene->letsDrawThrough) {
+                    doc["letsDrawThrough"] = true;
+                }
             }
             doc["entities"] = std::move(entities);
             return doc.dump(2) + "\n";

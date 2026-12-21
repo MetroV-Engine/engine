@@ -5,7 +5,9 @@
 /**
  * @file
  * @brief The events of the engine itself. Their queues are added by
- *        Engine::init(), so they exist in every initialized Engine.
+ *        Engine::init(), so they exist in every initialized Engine. The input
+ *        events are in Engine/Input/InputEvents.hpp, SceneRequestFailed in
+ *        Engine/Scenes/SceneRequests.hpp.
  */
 namespace metrov {
     /**

@@ -149,15 +149,21 @@ void run_scene_tests() {
         expect(scene.lastDt == 0.5);
     };
 
-    "updatesWhenCovered is false by default"_test = [] {
+    "a scene lets nothing through by default"_test = [] {
         Scene scene;
-        expect(!scene.updatesWhenCovered);
+        expect(!scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
     };
 
-    "updatesWhenCovered can be enabled"_test = [] {
+    "letsUpdateThrough and letsDrawThrough are set independently"_test = [] {
         Scene scene;
-        scene.updatesWhenCovered = true;
-        expect(scene.updatesWhenCovered);
+        scene.letsDrawThrough = true;
+        expect(scene.letsDrawThrough);
+        expect(!scene.letsUpdateThrough);
+        scene.letsUpdateThrough = true;
+        scene.letsDrawThrough = false;
+        expect(scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
     };
 
     "destroying through a base pointer runs the derived destructor"_test = [] {
