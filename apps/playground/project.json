@@ -1,0 +1,11 @@
+{
+  "format": "metrov.project",
+  "version": 1,
+  "name": "Playground",
+  "game": "playground",
+  "startScene": "level",
+  "scenes": {
+    "level": "scenes/level.json"
+  },
+  "assets": "assets"
+}

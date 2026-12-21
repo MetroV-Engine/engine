@@ -81,7 +81,7 @@ void run_options_tests() {
         const runtime::ParseResult result = parseOptions({"level.json"});
         expect((result.options.has_value()) >> fatal);
         expect(result.error.empty());
-        expect(result.options->scene == "level.json");
+        expect(result.options->target == "level.json");
         expect(result.options->fps == 60.0);
         expect(result.options->backend == gfx::Backend::Bgfx);   // bgfx is the main renderer
         expect(result.options->width == 1280_u);
@@ -89,11 +89,23 @@ void run_options_tests() {
         expect(!result.options->help);
     };
 
+    "parseOptions takes a game folder or a project file as it is, without reading it"_test = [] {
+        expect(parseOptions({"apps/playground"}).options->target == "apps/playground");
+        expect(parseOptions({"games/sokoban/project.json"}).options->target == "games/sokoban/project.json");
+        expect(parseOptions({"no/such/folder"}).options->target == "no/such/folder");   // checked when run
+    };
+
+    "usage names the three things the runtime runs"_test = [] {
+        const std::string text = runtime::usage("runtime");
+        expect(contains(text, "A game folder (or its project.json)"));
+        expect(contains(text, "A scene file alone runs without any game's code installed"));
+    };
+
     "parseOptions reads every option, in any order"_test = [] {
         const runtime::ParseResult result =
             parseOptions({"--size", "800x600", "--backend=sdl", "level.json", "--fps", "0"});
         expect((result.options.has_value()) >> fatal);
-        expect(result.options->scene == "level.json");
+        expect(result.options->target == "level.json");
         expect(result.options->fps == 0.0);
         expect(result.options->backend == gfx::Backend::Sdl3Cpu);
         expect(result.options->width == 800_u);
@@ -116,13 +128,13 @@ void run_options_tests() {
 
     // ---- parseOptions: refused
 
-    "parseOptions refuses no scene file"_test = [] {
-        expect(contains(refusal({}), "no scene file"));
-        expect(contains(refusal({"--fps", "30"}), "no scene file"));
+    "parseOptions refuses nothing to run"_test = [] {
+        expect(contains(refusal({}), "no game folder, project file or scene file"));
+        expect(contains(refusal({"--fps", "30"}), "no game folder, project file or scene file"));
     };
 
-    "parseOptions refuses a second scene file"_test = [] {
-        expect(contains(refusal({"a.json", "b.json"}), "only one scene file"));
+    "parseOptions refuses a second thing to run"_test = [] {
+        expect(contains(refusal({"a.json", "b.json"}), "only one game or scene file"));
     };
 
     "parseOptions refuses an unknown argument"_test = [] {
@@ -158,7 +170,7 @@ void run_options_tests() {
 
     "usage names the program and every option"_test = [] {
         const std::string text = runtime::usage("./runtime");
-        expect(contains(text, "Usage: ./runtime <scene file>"));
+        expect(contains(text, "Usage: ./runtime <game folder | project.json | scene file>"));
         for (const char* option : {"--fps", "--backend=bgfx|sdl", "--size", "--help"})
             expect(contains(text, option)) << option;
     };

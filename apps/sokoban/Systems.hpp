@@ -12,8 +12,8 @@
 #include "Engine/Input/Input.hpp"
 #include "Engine/Input/InputEvents.hpp"
 #include "Engine/Services/Services.hpp"
-#include "demo/Components.hpp"
-#include "demo/Terminal.hpp"
+#include "sokoban/Components.hpp"
+#include "sokoban/Terminal.hpp"
 
 /**
  * @file
@@ -25,7 +25,7 @@
  * name is referenced by no code, so its registration must be compiled into
  * the executable (see the ECS README).
  */
-namespace demo {
+namespace sokoban {
     /** @brief Boxes on a goal, out of all the boxes (a resource, written by ProgressSystem). */
     struct Progress {
         int placed = 0;
@@ -69,7 +69,7 @@ namespace demo {
     }
 
     /**
-     * @brief The demo's source of input: reads the keys typed in its terminal
+     * @brief The Sokoban's source of input: reads the keys typed in its terminal
      *        and sends them as the engine's raw input events, as a window's
      *        platform does. Ctrl+C sends WindowCloseRequested, as SDL does.
      *
@@ -97,7 +97,7 @@ namespace demo {
                     keys.send({key, false});
                 }
             }
-            const std::string name() const override { return "demo::TerminalInputSystem"; }
+            const std::string name() const override { return "sokoban::TerminalInputSystem"; }
 
         private:
             static constexpr int CtrlC = 3;   // read as a key: the terminal is in raw mode
@@ -138,7 +138,7 @@ namespace demo {
                     intent = MoveIntent{dx, dy};
                 }
             }
-            const std::string name() const override { return "demo::InputSystem"; }
+            const std::string name() const override { return "sokoban::InputSystem"; }
     };
 
     /** @brief Applies the MoveIntent: moves the player, pushes a box; a wall or a second box blocks. */
@@ -169,7 +169,7 @@ namespace demo {
                     moveTo(transform, Cell{x, y});
                 }
             }
-            const std::string name() const override { return "demo::MoveSystem"; }
+            const std::string name() const override { return "sokoban::MoveSystem"; }
     };
 
     /** @brief Counts the boxes on a goal into the Progress resource. */
@@ -188,7 +188,7 @@ namespace demo {
                 }
                 world.getResource<Progress>() = progress;
             }
-            const std::string name() const override { return "demo::ProgressSystem"; }
+            const std::string name() const override { return "sokoban::ProgressSystem"; }
     };
 
     /** @brief Draws the level and the progress in the terminal. */
@@ -226,7 +226,7 @@ namespace demo {
                                            : "Arrows (or WASD / ZQSD) to move, Esc to quit.");
                 refresh();
             }
-            const std::string name() const override { return "demo::RenderSystem"; }
+            const std::string name() const override { return "sokoban::RenderSystem"; }
 
         private:
             static constexpr int Top = 1;
@@ -247,8 +247,8 @@ namespace demo {
     };
 }
 
-E_SYSTEM(demo::TerminalInputSystem)
-E_SYSTEM(demo::InputSystem)
-E_SYSTEM(demo::MoveSystem)
-E_SYSTEM(demo::ProgressSystem)
-E_SYSTEM(demo::RenderSystem)
+E_SYSTEM(sokoban::TerminalInputSystem)
+E_SYSTEM(sokoban::InputSystem)
+E_SYSTEM(sokoban::MoveSystem)
+E_SYSTEM(sokoban::ProgressSystem)
+E_SYSTEM(sokoban::RenderSystem)

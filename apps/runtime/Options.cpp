@@ -82,22 +82,26 @@ namespace runtime {
                     return fail("unknown backend: " + value + " (sdl or bgfx)");
                 options.backend = *backend;
             } else if (arg.rfind("-", 0) != 0) {
-                if (!options.scene.empty())
-                    return fail("only one scene file: " + options.scene + ", then " + arg);
-                options.scene = arg;
+                if (!options.target.empty())
+                    return fail("only one game or scene file: " + options.target + ", then " + arg);
+                options.target = arg;
             } else {
                 return fail("unknown argument: " + arg);
             }
         }
-        if (!options.help && options.scene.empty())
-            return fail("no scene file");
+        if (!options.help && options.target.empty())
+            return fail("no game folder, project file or scene file");
         return ParseResult{options, {}};
     }
 
     std::string usage(std::string_view program) {
-        return "Usage: " + std::string(program) + " <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]\n\n"
-               "Runs a scene file with the engine. A scene that draws (its file lists \"drawSystems\")\n"
-               "opens a window; closing it quits. Other scenes run without a window.\n\n"
+        return "Usage: " + std::string(program) + " <game folder | project.json | scene file> [--fps N] [--backend=bgfx|sdl]"
+               " [--size WxH]\n\n"
+               "Runs a game with the engine. A game folder (or its project.json) names the game's code,\n"
+               "its scenes and its assets: the start scene is pushed, the others can be asked by id.\n"
+               "A scene file alone runs without any game's code installed (no service of a game).\n"
+               "A scene that draws (its file lists \"drawSystems\") opens a window; closing it quits.\n"
+               "Other scenes run without a window.\n\n"
                "  --fps N              Frames per second (default 60, 0: as fast as possible)\n"
                "  --backend=bgfx|sdl   What draws in the window (default bgfx; sdl when bgfx cannot start)\n"
                "  --size WxH           Size of the window, in pixels (default 1280x720)\n"

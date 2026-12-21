@@ -1,4 +1,4 @@
-# Demo: a small Sokoban in the terminal
+# Sokoban: a small game in the terminal
 
 Push every box (`$`) onto a goal (`.`). It shows how the engine runs a game
 made of **data** and **systems**, with no game-specific C++ in the engine:
@@ -24,9 +24,9 @@ made of **data** and **systems**, with no game-specific C++ in the engine:
 
 ## Prerequisite: curses
 
-curses is needed **by this demo only**, not by the project: it is not a
+curses is needed **by the Sokoban only**, not by the project: it is not a
 vcpkg dependency. Without it, CMake prints
-`Demo skipped: curses not found` and builds everything else.
+`Sokoban skipped: curses not found` and builds everything else.
 
 | System | Install |
 | --- | --- |
@@ -36,15 +36,19 @@ vcpkg dependency. Without it, CMake prints
 | macOS | provided by the system (or `brew install ncurses`) |
 | Windows (MSVC) | install [PDCurses](https://pdcurses.org/), then give it to CMake: `-DCURSES_INCLUDE_PATH=<dir of curses.h> -DCURSES_LIBRARY=<path of pdcurses.lib>` |
 
-`-DENGINE_BUILD_DEMO=OFF` leaves the demo out even when curses is there.
+`-DENGINE_BUILD_SOKOBAN=OFF` leaves the Sokoban out even when curses is there.
 
 ## Run it
 
 ```sh
 cmake --preset all
 cmake --build --preset all --target runtime
-./build/all/runtime apps/demo/scenes/sokoban.json
+./build/all/runtime apps/sokoban
 ```
+
+`apps/sokoban/project.json` names the game (`"game": "sokoban"`, which adds the
+terminal) and its scene. Run alone, `scenes/sokoban.json` gets no terminal
+and shows nothing.
 
 - **Move**: arrow keys, or WASD / ZQSD.
 - **Quit**: **Esc** (or Ctrl+C). The game sends the engine an `AppExit`
@@ -59,12 +63,12 @@ cmake --build --preset all --target runtime
 | --- | --- |
 | [Components.hpp](Components.hpp) | `Player`, `Box`, `Wall`, `Goal`, `MoveIntent`, reflected (`E_REFLECT`) so the file can describe them |
 | [Systems.hpp](Systems.hpp) | `TerminalInputSystem` (the terminal's keys → the engine's raw input events), `InputSystem` (the engine's `Input` → `MoveIntent`, Esc → `AppExit`), `MoveSystem` (moves the player, pushes boxes), `ProgressSystem` (boxes on goals → `Progress` resource), `RenderSystem` (draws the grid), registered with `E_SYSTEM` |
-| [Terminal.hpp](Terminal.hpp) | The terminal through curses, as a **service**: the only "renderer" and "input" of the demo |
-| [Demo.hpp](Demo.hpp) | The game: includes the components and systems, and registers `demo::install(engine)` (adds the terminal service) with `E_GAME` |
-| [Demo.cpp](Demo.cpp) | Compiles all of that into the program that links the demo |
+| [Terminal.hpp](Terminal.hpp) | The terminal through curses, as a **service**: the only "renderer" and "input" of the Sokoban |
+| [Sokoban.hpp](Sokoban.hpp) | The game: includes the components and systems, and registers `sokoban::install(engine)` (adds the terminal service) with `E_GAME` |
+| [Sokoban.cpp](Sokoban.cpp) | Compiles all of that into the program that links the game |
 | [scenes/sokoban.json](scenes/sokoban.json) | The level |
 
-- **The terminal is the demo's source of input**: `TerminalInputSystem`
+- **The terminal is the Sokoban's source of input**: `TerminalInputSystem`
   sends each key typed as pressed then released (a terminal never tells
   when a key goes up); the engine folds them into `Input` at the next step,
   and `InputSystem` reads only `Input`, as a game in a window would.
@@ -72,12 +76,13 @@ cmake --build --preset all --target runtime
   `RenderSystem` do nothing when the `Terminal` service is missing. In the
   editor's Play, the logic will run and the Inspector will show the positions,
   without taking over the terminal.
-- **An `OBJECT` library** (`demo_game`): every object file is linked into
-  the runtime, none is dropped. Nothing in the runtime references the demo's
+- **An `OBJECT` library** (`sokoban_game`): every object file is linked into
+  the runtime, none is dropped. Nothing in the runtime references the Sokoban's
   systems or its install function by name, so a static library would lose
   them.
-- **The runtime names no game**: it calls `GameCatalog::instance().installAll()`,
-  and the demo is in it because CMake links `demo_game` into the runtime.
+- **The runtime names no game**: it installs the game the project names
+  (`GameCatalog::instance().install("sokoban", engine)`), and the Sokoban is in it
+  because CMake links `sokoban_game` into the runtime.
   Later, the game will be a shared library loaded at run time, and register
   itself the same way.
 - **The pace is the engine's**: curses reads keys without waiting, and

@@ -132,6 +132,49 @@ void run_game_catalog_tests() {
         expect(throws<std::runtime_error>([&] { catalog().installAll(engine); }));
     };
 
+    // ---- install(name)
+
+    "install calls the named game only, and returns true"_test = [] {
+        expect(catalog().add("gctestOnlyA", recording("gctestOnlyA")));
+        expect(catalog().add("gctestOnlyB", recording("gctestOnlyB")));
+        gctest::Log::installs.clear();
+        Engine engine;
+
+        expect(catalog().install("gctestOnlyA", engine));
+
+        expect(gctest::Log::installs == std::vector<std::string>{"gctestOnlyA"});
+    };
+
+    "install gives the engine the services of that game"_test = [] {
+        Engine engine;
+        expect(catalog().install("gctest_macro", engine));
+        expect(engine.services().get<gctest::Marker>().value == 42);
+    };
+
+    "install of an unknown or empty name returns false and calls nothing"_test = [] {
+        gctest::Log::installs.clear();
+        Engine engine;
+        expect(!catalog().install("gctestNoSuchGame", engine));
+        expect(!catalog().install("", engine));
+        expect(gctest::Log::installs.empty());
+        expect(!engine.services().has<gctest::Marker>());
+    };
+
+    "install lets an exception of the install function through"_test = [] {
+        expect(catalog().add("gctestInstallThrows", [](Engine&) { throw std::runtime_error("cannot install"); }));
+        Engine engine;
+        expect(throws<std::runtime_error>([&] { catalog().install("gctestInstallThrows", engine); }));
+    };
+
+    "install can be called twice: the game decides what that means"_test = [] {
+        expect(catalog().add("gctestTwice", recording("gctestTwice")));
+        gctest::Log::installs.clear();
+        Engine engine;
+        expect(catalog().install("gctestTwice", engine));
+        expect(catalog().install("gctestTwice", engine));
+        expect(gctest::Log::installs == std::vector<std::string>{"gctestTwice", "gctestTwice"});
+    };
+
     // ---- E_GAME
 
     "E_GAME registers the game before main, under the name given to the macro"_test = [] {
