@@ -6,8 +6,8 @@
 
 /**
  * @file
- * @brief The terminal, through curses: the demo's only "renderer" and
- *        "input". A service, given by the runtime (demo::install).
+ * @brief The terminal, through curses: the Sokoban's only "renderer" and
+ *        "input". A service, given by the runtime (sokoban::install).
  *
  * Systems only draw and read keys when this service is there, so the same
  * systems can run without a terminal (in the editor's Play, for example):
@@ -16,7 +16,7 @@
  * curses starts on first use, not when the service is created, so the
  * messages printed while the level loads stay readable.
  */
-namespace demo {
+namespace sokoban {
     class Terminal {
         public:
             Terminal() = default;

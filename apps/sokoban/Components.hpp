@@ -11,7 +11,7 @@
  * a cell of the grid: one unit per cell) and one of Player, Box, Wall or
  * Goal. A Box on a Goal is a placed box.
  */
-namespace demo {
+namespace sokoban {
     /** @brief The entity the arrow keys move. It also has a MoveIntent. */
     struct Player {};
 
@@ -31,19 +31,19 @@ namespace demo {
     };
 }
 
-E_REFLECT(demo::Player)
+E_REFLECT(sokoban::Player)
 E_END
 
-E_REFLECT(demo::Box)
+E_REFLECT(sokoban::Box)
 E_END
 
-E_REFLECT(demo::Wall)
+E_REFLECT(sokoban::Wall)
 E_END
 
-E_REFLECT(demo::Goal)
+E_REFLECT(sokoban::Goal)
 E_END
 
-E_REFLECT(demo::MoveIntent)
+E_REFLECT(sokoban::MoveIntent)
     E_FIELD(dx, int)
     E_FIELD(dy, int)
 E_END

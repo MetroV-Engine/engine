@@ -1,22 +1,28 @@
-// The runtime: runs a scene file with the engine, without the editor.
+// The runtime: runs a game with the engine, without the editor.
 //
-//   runtime <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
+//   runtime <game folder | project.json | scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
 //
-// It installs every game linked into the program (GameCatalog: their
-// services), builds a DataScene from the file (entities + the systems it
-// lists), pushes it and runs the engine's loop until the window is closed
+// A game folder (or its project.json, see Engine/Project/Project.hpp) says
+// which game's code to install (one of the games linked into the program,
+// GameCatalog), which scenes the game has (registered by id, so a system can
+// ask for another one) and where its assets are; the start scene is pushed.
+// A scene file alone is pushed with no game installed, its assets next to the
+// executable. Then the engine's loop runs until the window is closed
 // (WindowCloseRequested), the game sends AppExit, or no scene is left.
-// A scene that draws (its file lists "drawSystems") gets a window and a
+// A start scene that draws (its file lists "drawSystems") gets a window and a
 // renderer, owned here: the engine only borrows them. It names no game:
 // which games it contains is chosen in CMake.
 #include <cstdio>
 #include <exception>
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "Engine/Engine.hpp"
 #include "Engine/Game/GameCatalog.hpp"
+#include "Engine/Project/Project.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/DataScene.hpp"
 #include "Options.hpp"
@@ -37,10 +43,37 @@ int main(int argc, char** argv)
         return 0;
     }
 
-    // Loaded first: whether it draws decides whether a window is needed.
-    std::unique_ptr<metrov::DataScene> scene = metrov::DataScene::fromFile(options.scene, "main");
+    // What to run: a project (its game, its scenes, its assets) or one scene
+    // file. The start scene is loaded first: whether it draws decides
+    // whether a window is needed.
+    std::optional<metrov::Project> project;
+    std::unique_ptr<metrov::DataScene> scene;
+    std::string title = options.target;
+    std::string assets;
+    if (metrov::isProjectPath(options.target)) {
+        project = metrov::loadProject(options.target);
+        if (!project) {
+            std::fprintf(stderr, "Cannot run '%s' (see the errors above).\n", options.target.c_str());
+            return 1;
+        }
+        if (!project->game.empty() && !metrov::GameCatalog::instance().has(project->game)) {
+            std::string available;
+            for (const std::string& name : metrov::GameCatalog::instance().names())
+                available += (available.empty() ? "" : ", ") + name;
+            std::fprintf(stderr, "The game '%s' of '%s' is not in this runtime (games here: %s).\n",
+                         project->game.c_str(), options.target.c_str(), available.empty() ? "none" : available.c_str());
+            return 1;
+        }
+        const metrov::ProjectScene* start = project->scene(project->startScene);   // checked by loadProject
+        scene = metrov::DataScene::fromFile(start->file, start->id);
+        title = project->name;
+        assets = project->assets.string();
+    } else {
+        scene = metrov::DataScene::fromFile(options.target, "main");
+        assets = tools::pathNextToExecutable("assets/");
+    }
     if (!scene) {
-        std::fprintf(stderr, "Cannot run '%s' (see the errors above).\n", options.scene.c_str());
+        std::fprintf(stderr, "Cannot run '%s' (see the errors above).\n", options.target.c_str());
         return 1;
     }
     bool loadedWithErrors = !scene->loadReport().ok();
@@ -57,7 +90,7 @@ int main(int argc, char** argv)
             return 1;
         }
         std::string error;
-        platform = metrov::SdlPlatform::create("MetroV - " + options.scene, options.width, options.height, &error);
+        platform = metrov::SdlPlatform::create("MetroV - " + title, options.width, options.height, &error);
         if (!platform) {
             std::fprintf(stderr, "%s\n", error.c_str());
             return 1;
@@ -76,15 +109,22 @@ int main(int argc, char** argv)
     engine.setTargetFrameRate(options.fps);
     if (renderer) {
         const metrov::PixelSize size = platform->pixelSize();
-        engine.addService<metrov::RenderService>(*renderer, tools::pathNextToExecutable("assets/")).resize(size.width, size.height);
+        engine.addService<metrov::RenderService>(*renderer, assets).resize(size.width, size.height);
         engine.setPlatform(platform.get());
     }
-    // The games prepare the engine (their services). Which games are there
-    // is decided by what is linked into the program, not by this code.
-    try {
-        metrov::GameCatalog::instance().installAll(engine);
-    } catch (const std::exception& error) {
-        std::fprintf(stderr, "A game failed to install: %s\n", error.what());
+    // The project's game prepares the engine (its services); a scene file
+    // alone installs none. Which games exist is decided by what is linked
+    // into the program, not by this code.
+    if (project && !project->game.empty()) {
+        try {
+            metrov::GameCatalog::instance().install(project->game, engine);
+        } catch (const std::exception& error) {
+            std::fprintf(stderr, "The game '%s' failed to install: %s\n", project->game.c_str(), error.what());
+            engine.shutdown();
+            return 1;
+        }
+    }
+    if (project && !metrov::registerScenes(*project, engine.scenes().registry())) {
         engine.shutdown();
         return 1;
     }
@@ -93,6 +133,6 @@ int main(int argc, char** argv)
     const int code = engine.run();
     engine.shutdown();   // destroys the scenes, then the services (a game's terminal is released here)
     if (loadedWithErrors)
-        std::fprintf(stderr, "'%s' ran with load errors (see above).\n", options.scene.c_str());
+        std::fprintf(stderr, "'%s' ran with load errors (see above).\n", options.target.c_str());
     return code;
 }

@@ -15,7 +15,7 @@
 namespace runtime {
     /** @brief The options of one run. */
     struct Options {
-        std::string scene;                                ///< the scene file to run
+        std::string target;                               ///< what to run: a game folder, a project.json or a scene file
         double fps = 60.0;                                ///< --fps: frames per second, 0: as fast as possible
         gfx::Backend backend = gfx::Backend::Bgfx;        ///< --backend=bgfx|sdl: what draws in the window
         uint32_t width = 1280;                            ///< --size WxH: the window's size
@@ -35,8 +35,8 @@ namespace runtime {
     /**
      * @brief Reads the arguments (without the program name).
      *
-     * Invalid: an unknown option, a second scene file, an option without its
-     * value, an invalid value, no scene file (unless --help). Whether the
+     * Invalid: an unknown option, a second thing to run, an option without
+     * its value, an invalid value, nothing to run (unless --help). Whether the
      * chosen backend is built is not checked here (see gfx::isBackendBuilt).
      */
     ParseResult parseOptions(const std::vector<std::string>& args);

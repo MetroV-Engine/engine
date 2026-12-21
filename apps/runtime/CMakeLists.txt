@@ -1,5 +1,5 @@
 # runtime: runs a scene file with the engine, without the editor.
-#   ./build/<preset>/runtime <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
+#   ./build/<preset>/runtime <game folder | project.json | scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
 # Its main names no game: it installs every game of the GameCatalog.
 
 # What the runtime is made of, apart from main (tested in tests/Runtime): its
@@ -20,7 +20,7 @@ target_link_libraries(runtime PRIVATE runtime_host)
 # a game is linked into the executable (its registrations run before main);
 # a plugin loader will later load it at run time instead. A game's assets
 # (its METROV_ASSETS_DIR property) are copied into assets/ next to the runtime.
-foreach(game demo_game playground_game)
+foreach(game sokoban_game playground_game)
   if(TARGET ${game})
     target_link_libraries(runtime PRIVATE ${game})
     get_target_property(assets ${game} METROV_ASSETS_DIR)

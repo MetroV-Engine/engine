@@ -1,0 +1,10 @@
+{
+  "format": "metrov.project",
+  "version": 1,
+  "name": "Sokoban",
+  "game": "sokoban",
+  "startScene": "sokoban",
+  "scenes": {
+    "sokoban": "scenes/sokoban.json"
+  }
+}

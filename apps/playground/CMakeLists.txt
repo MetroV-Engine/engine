@@ -8,7 +8,7 @@ file(GLOB_RECURSE PLAYGROUND_GAME_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Systems/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/*.cpp)
 
-# An OBJECT library, like demo_game: every object file is linked into the
+# An OBJECT library, like sokoban_game: every object file is linked into the
 # program that uses it. With a STATIC library the linker would drop the
 # registrations, which nothing references by name.
 add_library(playground_game OBJECT Playground.cpp ${PLAYGROUND_GAME_SOURCES})

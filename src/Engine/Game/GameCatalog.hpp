@@ -21,7 +21,8 @@ namespace metrov {
      * systems (E_SYSTEM), and an install function that gives the Engine what the
      * game needs besides its scene files (services: a terminal, an asset
      * cache...). The game registers that function with E_GAME, before main; a
-     * generic program (the runtime) calls installAll() and never names a game.
+     * generic program (the runtime) installs the game its project names
+     * (install(name)) and never names one itself.
      *
      * How the game's code gets into the program does not matter: linked into the
      * executable today (one binary), loaded from a shared library by a plugin
@@ -94,6 +95,22 @@ namespace metrov {
             }
 
             /**
+             * @brief Calls the install function of the game registered under
+             *        `name` (the "game" of a project), and of no other.
+             *
+             * Exceptions of the install function propagate, as in installAll().
+             * @return false (nothing called) when no game has that name.
+             */
+            bool install(std::string_view name, Engine& engine) const {
+                const auto found = _games.find(name);
+                if (found == _games.end()) {
+                    return false;
+                }
+                found->second(engine);
+                return true;
+            }
+
+            /**
              * @brief Failures of the automatic registration (E_GAME), as
              *        "<game>: <what>", in the order they happened. Each one was
              *        also written to std::cerr when it was recorded.
@@ -152,11 +169,11 @@ namespace metrov {
  *
  * Usage, at global scope, in a file compiled into the game:
  * @code
- * namespace demo { inline void install(metrov::Engine& engine) { engine.addService<Terminal>(); } }
- * E_GAME(demo, demo::install)
+ * namespace sokoban { inline void install(metrov::Engine& engine) { engine.addService<Terminal>(); } }
+ * E_GAME(sokoban, sokoban::install)
  * @endcode
  *
- * @param name An identifier: the game's name ("demo").
+ * @param name An identifier: the game's name ("sokoban").
  * @param install A function `void(Engine&)`.
  *
  * Like E_SYSTEM, it must be compiled into the program: a file of the game

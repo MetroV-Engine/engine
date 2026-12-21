@@ -1,7 +1,7 @@
 # Final executables. Each one links only the module(s) it needs.
 # The games first: the runtime links them when they exist (until plugins).
-if(ENGINE_BUILD_DEMO)
-  add_subdirectory(demo)
+if(ENGINE_BUILD_SOKOBAN)
+  add_subdirectory(sokoban)
 endif()
 # The playground game; its executable also needs the editor.
 add_subdirectory(playground)

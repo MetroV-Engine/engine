@@ -19,6 +19,7 @@ types are keys of the scene files: `"metrov::Name"`, `"metrov::Uuid"`.
 | `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry`, `SystemManager` and `DrawPass`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks and `draw()` |
 | `Scenes/DataScene.hpp/.cpp` | `DataScene`: a scene built from a scene file (see below). `addDataScene(registry, id, file, setup)` registers one under an identifier |
 | `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active; overlays let the update or the drawing through to the scenes below. `push(id)` / `replace(id)` build a scene from its identifier |
+| `Project/Project.hpp/.cpp` | `Project`: a game folder's `project.json` (name, game, scenes by id, start scene, assets); `loadProject`, `parseProject`, `isProjectPath`, `registerScenes` |
 | `Scenes/SceneRequests.hpp` | `SceneRequests`: the service through which a system changes the stack (`push`, `pop`, `replaceWith`, `popAll`), applied by `step()`; `SceneRequestFailed` event |
 | `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
 | `Game/GameCatalog.hpp` | `GameCatalog` and `E_GAME`: the games in the program, and how each one prepares the Engine (see below) |
@@ -246,13 +247,13 @@ engine.setQuitOnWindowClose(false);   // then a system reads WindowCloseRequeste
   the queues itself. An `AppExit` stays in its queue after `run()`.
 - Game systems can read these queues too, for example `WindowResized` to
   lay out a HUD.
-- In the demo game, Esc sends `AppExit` from a system that reads `Input`.
+- In the Sokoban, Esc sends `AppExit` from a system that reads `Input`.
 
 ## Input: `Input` and the raw input events
 
 The raw input events are the one source of the input. A source sends them
 in the order they happen: the platform (the runtime's window), the editor's
-Viewport, a terminal (the demo). At the start of every `step()` the engine
+Viewport, a terminal (the Sokoban). At the start of every `step()` the engine
 folds the new ones into the `Input` service; the systems read `Input`.
 
 ```
@@ -483,25 +484,77 @@ A game is the code its scene files need: components (`E_REFLECT`), systems
 with `E_GAME`, before `main`:
 
 ```cpp
-namespace demo { inline void install(metrov::Engine& engine) { engine.addService<Terminal>(); } }
-E_GAME(demo, demo::install)
+namespace sokoban { inline void install(metrov::Engine& engine) { engine.addService<Terminal>(); } }
+E_GAME(sokoban, sokoban::install)
 ```
 
-A generic program installs every game it contains, without naming any:
+A generic program installs the game a project names (see Projects below),
+without naming any itself:
 
 ```cpp
-GameCatalog::instance().installAll(engine);   // sorted by name; an exception stops it
+GameCatalog::instance().install(project.game, engine);   // false: no such game here
+GameCatalog::instance().installAll(engine);              // every game, sorted by name (tests, tools)
 ```
 
-This is what makes `apps/runtime` generic: which games it contains is chosen
-in CMake only. It does not matter how a game's code gets into the program:
+An exception of an install function goes through. This is what makes
+`apps/runtime` generic: which games it contains is chosen in CMake only. It does not matter how a game's code gets into the program:
 
 - **linked** into the executable (today, and for a shipped game: one binary).
   The game must be fully linked, since nothing references its registrations:
-  an `OBJECT` library (like `apps/demo`), `WHOLE_ARCHIVE`, or its sources
+  an `OBJECT` library (like `apps/sokoban`), `WHOLE_ARCHIVE`, or its sources
   compiled into the executable;
 - **loaded** from a shared library by a plugin loader (later): its
-  registrations run when the library is loaded, and `installAll` is the same.
+  registrations run when the library is loaded, and `install` is the same.
 
 A name taken twice is not an exception (it would happen before `main`): it is
 listed in `GameCatalog::instance().errors()` and printed on `std::cerr`.
+
+## Projects: `project.json`
+
+A game folder says what to load and where its files are, in its
+`project.json` (`Project/Project.hpp`):
+
+```json
+{
+  "format": "metrov.project",
+  "version": 1,
+  "name": "Playground",
+  "game": "playground",
+  "startScene": "level",
+  "scenes": { "level": "scenes/level.json" },
+  "assets": "assets"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `name` | shown to the player (the window's title); required |
+| `game` | the game's code to install, a `GameCatalog` name (`E_GAME`); absent: data only, nothing installed |
+| `scenes` | scene id → scene file, at least one; the ids are what `SceneRequests` and `push(id)` name |
+| `startScene` | the id of the scene pushed first; one of `scenes` |
+| `assets` | the folder of textures and fonts; absent: the `assets` folder next to `project.json` (which may not exist) |
+
+Paths are relative to the folder of `project.json`.
+
+```cpp
+std::optional<Project> project = loadProject("games/mygame");   // the folder, or its project.json
+if (!project) return 1;                                         // the errors are printed
+GameCatalog::instance().install(project->game, engine);
+registerScenes(*project, engine.scenes().registry());           // a DataScene per id
+engine.scenes().push(project->startScene);
+```
+
+- **Errors** (no project): a file that cannot be read, text that is not
+  JSON, a wrong `format` or `version`, a missing or empty `name`, a `game`
+  that is not a non-empty string, `scenes` empty or not an object, a scene
+  id empty or given twice, a scene file missing, a `startScene` not in
+  `scenes`, an `assets` folder given but not found. They are all reported
+  at once, printed as `[project <file>] error: ...` and added to the
+  `serial::Report` given.
+- **Warnings**: a key the format does not know is ignored.
+- `parseProject(text, root, report)` checks a text without reading a file
+  and prints nothing; `isProjectPath(path)` tells a project (a folder, or a
+  file named `project.json`) from a scene file without reading it.
+- Whether the `game` is linked into the program is the program's check: the
+  runtime stops when it is not (`GameCatalog::has`).
+
