@@ -5,7 +5,8 @@
   "game": "playground",
   "startScene": "level",
   "scenes": {
-    "level": "scenes/level.json"
+    "level": "scenes/level.json",
+    "pause": "scenes/pause.json"
   },
   "assets": "assets"
 }
