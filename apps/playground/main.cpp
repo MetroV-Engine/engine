@@ -16,8 +16,8 @@
 // Inspector edits, with the systems and draw systems the file names (the same
 // data the runtime runs). Play (F5) runs the systems, Stop puts the level back.
 //
-//   ./build/all/playground                    SDL3
-//   ./build/bgfx/playground --backend=bgfx   bgfx (the bgfx preset)
+//   ./build/all/playground                   bgfx (the default)
+//   ./build/all/playground --backend=sdl     SDL3
 
 #include "GameView/GameView.hpp"
 #include "Playground.hpp"
@@ -47,7 +47,7 @@ namespace {
 
 void printUsage(const char *program)
 {
-    std::printf("Usage: %s [--backend=sdl|bgfx]\n\n"
+    std::printf("Usage: %s [--backend=bgfx|sdl]\n\n"
                 "Opens the editor on the playground game.\n\n"
                 "%s"
                 "  --help, -h       Show this help\n",
@@ -58,7 +58,7 @@ void printUsage(const char *program)
 
 int main(int argc, char **argv)
 {
-    UiBackend uiBackend = UiBackend::Sdl;
+    UiBackend uiBackend = UiBackend::Bgfx;
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         if (const auto chosen = parseUiBackendOption(arg)) {

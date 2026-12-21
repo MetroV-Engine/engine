@@ -83,7 +83,7 @@ void run_options_tests() {
         expect(result.error.empty());
         expect(result.options->scene == "level.json");
         expect(result.options->fps == 60.0);
-        expect(result.options->backend == gfx::Backend::Sdl3Cpu);
+        expect(result.options->backend == gfx::Backend::Bgfx);   // bgfx is the main renderer
         expect(result.options->width == 1280_u);
         expect(result.options->height == 720_u);
         expect(!result.options->help);
@@ -91,11 +91,11 @@ void run_options_tests() {
 
     "parseOptions reads every option, in any order"_test = [] {
         const runtime::ParseResult result =
-            parseOptions({"--size", "800x600", "--backend=bgfx", "level.json", "--fps", "0"});
+            parseOptions({"--size", "800x600", "--backend=sdl", "level.json", "--fps", "0"});
         expect((result.options.has_value()) >> fatal);
         expect(result.options->scene == "level.json");
         expect(result.options->fps == 0.0);
-        expect(result.options->backend == gfx::Backend::Bgfx);
+        expect(result.options->backend == gfx::Backend::Sdl3Cpu);
         expect(result.options->width == 800_u);
         expect(result.options->height == 600_u);
     };
@@ -144,10 +144,22 @@ void run_options_tests() {
 
     // ---- usage
 
+    "--backend=bgfx keeps the default, the last --backend wins"_test = [] {
+        expect(parseOptions({"a.json", "--backend=bgfx"}).options->backend == gfx::Backend::Bgfx);
+        expect(parseOptions({"a.json", "--backend=sdl", "--backend=bgfx"}).options->backend == gfx::Backend::Bgfx);
+        expect(parseOptions({"a.json", "--backend=bgfx", "--backend=sdl"}).options->backend == gfx::Backend::Sdl3Cpu);
+    };
+
+    "usage says bgfx draws by default and sdl is the fallback"_test = [] {
+        const std::string text = runtime::usage("./runtime");
+        expect(contains(text, "default bgfx"));
+        expect(contains(text, "sdl when bgfx cannot start"));
+    };
+
     "usage names the program and every option"_test = [] {
         const std::string text = runtime::usage("./runtime");
         expect(contains(text, "Usage: ./runtime <scene file>"));
-        for (const char* option : {"--fps", "--backend=sdl|bgfx", "--size", "--help"})
+        for (const char* option : {"--fps", "--backend=bgfx|sdl", "--size", "--help"})
             expect(contains(text, option)) << option;
     };
 }

@@ -13,10 +13,10 @@ cmake --build --preset all --target runtime
 ```
 
 ```
-runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
+runtime <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
 
   --fps N              Frames per second (default 60, 0: as fast as possible)
-  --backend=sdl|bgfx   What draws in the window (default sdl)
+  --backend=bgfx|sdl   What draws in the window (default bgfx; sdl when bgfx cannot start)
   --size WxH           Size of the window, in pixels (default 1280x720)
   --help, -h           Show this help
 ```
@@ -25,8 +25,9 @@ runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
   `"drawSystems"` gets a window, a renderer drawing in it and a
   `RenderService`; the others (the Sokoban, drawn in its terminal) run without
   one. `--backend` and `--size` only apply to a window.
-- **bgfx** needs a build with it (`cmake --preset bgfx`); otherwise
-  `--backend=bgfx` stops with an error.
+- **bgfx** draws by default. `--backend=sdl` draws with SDL3 instead, for a
+  machine where bgfx cannot start. A build with `-DENGINE_RENDERER_BGFX=OFF`
+  has no bgfx: `--backend=bgfx` then stops with an error.
 - **Input.** In a window, the platform sends the keyboard and the mouse to
   the engine, which the game reads through its `Input` service: in the
   playground, A / D or the arrows walk the bull, Space makes it hop.

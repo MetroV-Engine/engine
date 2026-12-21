@@ -95,11 +95,11 @@ namespace runtime {
     }
 
     std::string usage(std::string_view program) {
-        return "Usage: " + std::string(program) + " <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]\n\n"
+        return "Usage: " + std::string(program) + " <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]\n\n"
                "Runs a scene file with the engine. A scene that draws (its file lists \"drawSystems\")\n"
                "opens a window; closing it quits. Other scenes run without a window.\n\n"
                "  --fps N              Frames per second (default 60, 0: as fast as possible)\n"
-               "  --backend=sdl|bgfx   What draws in the window (default sdl)\n"
+               "  --backend=bgfx|sdl   What draws in the window (default bgfx; sdl when bgfx cannot start)\n"
                "  --size WxH           Size of the window, in pixels (default 1280x720)\n"
                "  --help, -h           Show this help\n";
     }

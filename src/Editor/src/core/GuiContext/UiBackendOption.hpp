@@ -26,5 +26,5 @@ bool isUiBackendBuilt(UiBackend backend);
 
 // The option's lines for a usage text.
 inline constexpr const char *UiBackendOptionHelp =
-    "  --backend=sdl    Draw with SDL3 (the default)\n"
-    "  --backend=bgfx   Draw with bgfx (needs a build with ENGINE_RENDERER_BGFX=ON)\n";
+    "  --backend=bgfx   Draw with bgfx (the default)\n"
+    "  --backend=sdl    Draw with SDL3, when bgfx cannot start (no compatible GPU)\n";

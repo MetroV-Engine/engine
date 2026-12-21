@@ -3,12 +3,18 @@ cmake_minimum_required(VERSION 3.24)
 # Single entry point: configure from here, then build the target you need
 # (cmake --build <dir> --target <name>). See CMakePresets.json.
 option(ENGINE_BUILD_GUI        "Build the editor GUI (needs SDL3 and Dear ImGui)" ON)
-option(ENGINE_RENDERER_BGFX    "Add the bgfx backend to the renderer (fetches bgfx, builds its shader compiler: slow)" OFF)
+option(ENGINE_RENDERER_BGFX    "Build the bgfx backend, the main renderer (fetches bgfx, builds its shader compiler: slow the first time)" ON)
 option(ENGINE_BUILD_APP        "Build the executables (apps/)"                    ON)
 option(ENGINE_BUILD_DEMO       "Build the demo game (apps/demo/, needs curses)"   ON)
 option(ENGINE_BUILD_TESTS      "Build unit tests"                                 OFF)
 option(ENGINE_BUILD_BENCHMARKS "Build benchmarks (use a Release build)"           OFF)
 option(ENGINE_ENABLE_COVERAGE  "Enable code coverage"                             OFF)
+
+# MSVC: debug info inside each object (/Z7) rather than one shared .pdb (/Zi),
+# which a compile cache (sccache, in CI) cannot store. The policy default also
+# reaches fetched projects (bgfx). Other compilers ignore both.
+set(CMAKE_POLICY_DEFAULT_CMP0141 NEW)
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
 include(cmake/Vcpkg.cmake) # before project(): vcpkg reads its settings there
 project(engine LANGUAGES CXX)
