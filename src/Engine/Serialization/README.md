@@ -77,15 +77,15 @@ therefore identified in the text by an `Uuid`, a component of the entity
   `load(world, text, report, &scene)` hands it back (`saveFile` and
   `loadFile` too). Without a `SceneInfo`, nothing is written, and a block in
   the text is read and checked but not returned. A `DataScene`
-  (`Engine/Scenes/`) creates these systems.
+  ([Scenes](../Scenes/README.md)) creates these systems.
 - `"drawSystems"` (optional) lists the names of the scene's draw systems, in
-  call order (names of the `DrawSystemCatalog`, see `Engine/Rendering/`). It
+  call order (names of the `DrawSystemCatalog`, see [Rendering](../Rendering/README.md)). It
   is read, checked and written exactly like `"systems"`, through
   `SceneInfo::drawSystems`; a `DataScene` builds its `DrawPass` from it.
 - `"letsUpdateThrough"` and `"letsDrawThrough"` (optional booleans, false
   when absent) say what the scene lets through to the scenes below it on
-  the stack (`SceneInfo`, then `Scene`'s flags of the same name: see the
-  Engine README, "Scene stack"). Written only when true. A value that is
+  the stack (`SceneInfo`, then `Scene`'s flags of the same name: see
+  [Scenes](../Scenes/README.md#the-stack)). Written only when true. A value that is
   not a boolean is a warning and stays false.
 - Components are keyed by their reflected name; fields keep their declaration order.
 - Scalars are JSON values. Enums are their integer value. `std::vector` and

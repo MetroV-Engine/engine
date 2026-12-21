@@ -2,7 +2,7 @@
 
 The program that runs a game without the editor. It names no game: it runs
 the game a project names, among the games linked into it (the
-`GameCatalog`, see `src/Engine/README.md`), chosen in its `CMakeLists.txt`.
+`GameCatalog`, see [src/Engine/Game](../../src/Engine/Game/README.md)), chosen in its `CMakeLists.txt`.
 Later it will load games from shared libraries instead.
 
 ```sh
@@ -23,7 +23,7 @@ runtime <game folder | project.json | scene file> [--fps N] [--backend=bgfx|sdl]
 ```
 
 - **A game folder** holds a `project.json` (format in
-  `src/Engine/README.md`, "Projects"): the game's name (the window's title),
+  [src/Engine/Game](../../src/Engine/Game/README.md#project-file-projectjson)): the game's name (the window's title),
   the game to install (`"game"`), its scenes by id and its start scene, its
   assets folder. The runtime installs that game only, registers every scene
   under its id (so a system can ask for `"level2"` with `SceneRequests`) and
