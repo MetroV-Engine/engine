@@ -11,33 +11,36 @@ It comes from [MetroV-Engine/renderer-wrapper](https://github.com/MetroV-Engine/
 
 | Backend | State |
 | --- | --- |
-| `Backend::Sdl3Cpu` (`SdlRenderer`) | Built. Draws through an `SDL_Renderer` it creates on the window, or offscreen (see below). |
-| `Backend::Null` (`NullRenderer`) | Built. Records the draw calls without a window: for tests. |
-| `Backend::Bgfx` (`BgfxRenderer`) | Built with `ENGINE_RENDERER_BGFX` (see Build). Draws through bgfx on the window, or offscreen. Without the switch, `makeRenderer` logs an error and returns `nullptr`. |
+| `Backend::Bgfx` (`BgfxRenderer`) | **The main renderer**, the default of the runtime, the editor and the playground. Draws through bgfx on the window, or offscreen. Built unless `ENGINE_RENDERER_BGFX=OFF` (see Build); then `makeRenderer` logs an error and returns `nullptr`. |
+| `Backend::Sdl3Cpu` (`SdlRenderer`) | Always built: the fallback when bgfx cannot start (no compatible GPU), chosen with `--backend=sdl`. Draws through an `SDL_Renderer` it creates on the window, or offscreen (see below). |
+| `Backend::Null` (`NullRenderer`) | Always built. Records the draw calls without a window: for tests. |
 
 ## Running it
 
 From the engine's root, the playground shows the renderer in the editor:
 
 ```sh
-python project_scripts/build.py --preset all      # SDL3 only (the default build)
-./build/all/playground
-
-cmake --preset bgfx && cmake --build --preset bgfx    # with bgfx (slow first build, see Build)
-./build/bgfx/playground --backend=bgfx
+python project_scripts/build.py --preset all      # bgfx and SDL3 (slow first build, see Build)
+./build/all/playground                            # drawn by bgfx
+./build/all/playground --backend=sdl              # drawn by SDL3
 ```
 
-`editor` and `gui_ecs_example` take the same `--backend=sdl|bgfx` option. In bgfx mode, bgfx draws both the
-editor UI and the game; SDL3 keeps the window, events and input. Without the option, everything is drawn by
-SDL3.
+`editor` and `gui_ecs_example` take the same `--backend=bgfx|sdl` option. With bgfx (the default), bgfx draws
+both the editor UI and the game; SDL3 keeps the window, events and input. With `--backend=sdl`, everything is
+drawn by SDL3.
 
 ## Usage
 
 Link the target and include headers from `src/`:
 
 ```cmake
-target_link_libraries(my_game PRIVATE engine_render)
+target_link_libraries(my_game PRIVATE engine_render_backends)   # draws for real: makeRenderer, SDL3, bgfx
+target_link_libraries(my_tool PRIVATE engine_render)            # the interface only: no SDL, no bgfx
 ```
+
+The module is two targets (see Build): `engine_render`, the interface, and `engine_render_backends`, what
+draws for real. Code that only draws through `gfx::IRenderer` (the engine) links the first; a program that
+creates the renderer links the second.
 
 A complete program: a window, a texture, an animated sprite, shapes and text. It builds and runs as is, with
 the playground's assets in `assets/`.
@@ -163,14 +166,15 @@ Every call also takes `layer` and `space`. The structs live in `RendererTypes.hp
 
 - **Textures:** `createTexture(rgba, width, height)` copies the pixels and returns a `TextureHandle`.
   `TextureHandle::Invalid` means it failed. `destroyTexture` frees one. A texture destroyed during a frame
-  still draws in that frame. `tools::loadPng(path)` gives the RGBA8 pixels of a PNG file.
+  still draws in that frame. `tools::loadPng(path)` gives the RGBA8 pixels of a PNG file (decoded with stb_image).
 - **Fonts:** `gfx::Font::create(renderer, ttfBytes, pixelHeight)` bakes a font into a texture on that
   renderer. It returns `nullptr` for bad input. A font must be destroyed before its renderer. `measure(text)`
   gives the size of a text, for example to centre it.
 - **Animation:** `gfx::SpriteAnimation(frameSize, frameCount, fps)` steps through frames laid out left to
   right on a sheet. Call `update(dt)` every frame and use `sourceRect()` as a sprite's `source`.
-- **Asset paths:** `tools::pathNextToExecutable("assets/x.png")` resolves a path next to the binary, which is
-  where the playground's build copies its assets.
+- **Asset paths:** `tools::pathNextToExecutable("assets/x.png")` (`Platform/Sdl/BasePath.hpp`, in the SDL3
+  platform layer `engine_platform_sdl`) resolves a path next to the binary, which is where the build copies
+  the assets.
 
 ### Tests
 
@@ -201,23 +205,33 @@ Noop device: it draws nothing, which is how the tests run bgfx without a GPU.
 
 ## Build
 
-`engine_render` is built when `ENGINE_BUILD_RENDERER` is ON (the default). vcpkg then installs the
-`renderer` feature of the manifest (SDL3 and stb). Like the ECS, it is included from `src/`:
-`#include "Renderer/IRenderer.hpp"`. It does not depend on the ECS.
+Two targets, both always built. Like the ECS, they are included from `src/`:
+`#include "Renderer/IRenderer.hpp"`. Neither depends on the ECS.
 
-`ENGINE_RENDERER_BGFX` (OFF by default) adds the bgfx backend. It fetches bgfx.cmake (pinned in
-`cmake/Bgfx.cmake`) and builds bgfx's shader compiler, which takes a long time on the first build. The
-sprite shaders in `shaders/` are compiled for each platform's default renderer: GLSL 430 and SPIR-V on
-Linux, Direct3D 11 and SPIR-V on Windows, Metal on macOS. Use the `bgfx` and `bgfx-tests` presets. With the
-switch OFF nothing about the build changes.
+| Target | Content | Depends on |
+| --- | --- | --- |
+| `engine_render` | The interface (`IRenderer`, `IOffscreenRenderer`, `RendererTypes`), `Colors`, `Transform`, `CameraMatrix`, `QuadBuilder`, `ShapeBuilder`, `SpriteAnimation`, `Font`, `ImageLoader`, `NullRenderer` | stb only: **no SDL, no bgfx**, in its headers or at link |
+| `engine_render_backends` | `SdlRenderer`, `RendererFactory` (`makeRenderer`, `makeOffscreenRenderer`) and, with `ENGINE_RENDERER_BGFX`, the `Bgfx*` units, `SdlWindowBridge` and the shaders | `engine_render`, SDL3, bgfx |
 
-`./build/bgfx/playground --backend=bgfx` runs the playground with both the editor UI and the game drawn by
-bgfx (see Running it). The manual workflow `.github/workflows/bgfx-compile.yml` compiles and tests this build on Linux,
-Windows and macOS: start it from the Actions tab, or push to the `bgfx-check` branch.
+`engine_core` links `engine_render` only: the engine draws through the interface and never links SDL3.
+The hosts that create a renderer link `engine_render_backends`: the editor, and the SDL3 platform layer
+(`src/Platform/Sdl`) that the runtime uses. A backend is recognised by its folder in `CMakeLists.txt`.
+`ENGINE_RENDERER_BGFX=1` is defined by `engine_render_backends` (publicly): only what links it compiles its
+bgfx parts.
+
+`ENGINE_RENDERER_BGFX` (ON by default, in every preset) builds the bgfx backend. It fetches bgfx.cmake
+(pinned in `cmake/Bgfx.cmake`) and builds bgfx's shader compiler, which takes a long time on the first
+build. The sprite shaders in `shaders/` are compiled for each platform's default renderer: GLSL 430 and
+SPIR-V on Linux, Direct3D 11 and SPIR-V on Windows, Metal on macOS. `-DENGINE_RENDERER_BGFX=OFF` leaves bgfx
+out, for a quick local build: everything then draws with SDL3 and `--backend=bgfx` stops with an error.
+
+The CI builds and tests bgfx on Linux, Windows and macOS on every pull request; a compile cache (sccache)
+keeps bgfx and its shader compiler from being rebuilt when they do not change.
 
 Its tests are in `tests/Renderer` (`tests_render`). They run headless (SDL's software renderer and its `dummy`
 video driver) and count towards the 90 % line coverage CI requires over `src/`. The bgfx files and
-`SdlWindowBridge` are only built with `ENGINE_RENDERER_BGFX=ON`, so the `coverage` preset does not measure them.
+`SdlWindowBridge` are measured too: the tests run bgfx on its Noop device, which draws nothing but runs
+every call.
 
 ## Layout
 

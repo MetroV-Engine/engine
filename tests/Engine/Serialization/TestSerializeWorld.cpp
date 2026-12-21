@@ -5,15 +5,17 @@
 #include "Engine/Serialization/Serialization.hpp"
 #include "Serialization/Support/Helpers.hpp"
 #include "Serialization/Support/TestTypes.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using serial::Report;
 using serial::serialize;
 using namespace sertest;
 
 namespace {
     ECS::Entity spawnWithUuid(ECS::Registry& world, const std::string& name = {}) {
-        const ECS::Entity entity = world.spawnEntity(name);
+        const ECS::Entity entity = metrov::spawnEntity(world, name);
         world.addComponent(entity, Uuid{uuid::generate()});
         return entity;
     }
@@ -44,7 +46,7 @@ void run_serialize_world_tests() {
         expect(json["entities"].size() == std::size_t{1});
         const Json& entity = json["entities"][0];
         expect(entity["id"] == uuid::toString(id));
-        expect(entity["components"]["ECS::Name"]["value"] == "player");
+        expect(entity["components"]["metrov::Name"]["value"] == "player");
         expect(entity["components"]["sertest::Health"]["current"] == 75);
     };
 
@@ -52,7 +54,7 @@ void run_serialize_world_tests() {
         ECS::Registry world;
         spawnWithUuid(world);
         const Json json = parseJson(serialize(world));
-        expect(!json["entities"][0]["components"].contains("Uuid"));
+        expect(!json["entities"][0]["components"].contains("metrov::Uuid"));
     };
 
     "an entity without components has an empty object"_test = [] {
@@ -236,7 +238,7 @@ void run_serialize_world_tests() {
 
     "serialize does not change the world"_test = [] {
         ECS::Registry world;
-        const ECS::Entity entity = world.spawnEntity("x");
+        const ECS::Entity entity = metrov::spawnEntity(world, "x");
         world.addComponent(entity, Health{3, 4});
         const std::size_t count = world.entityCount();
         (void)serialize(world);
@@ -254,7 +256,7 @@ void run_serialize_world_tests() {
 
     "assignMissingUuids gives the entities without a Uuid the id written in the text"_test = [] {
         ECS::Registry world;
-        const ECS::Entity entity = world.spawnEntity("scenery");
+        const ECS::Entity entity = metrov::spawnEntity(world, "scenery");
         serial::SaveOptions options;
         options.assignMissingUuids = true;
 
@@ -266,8 +268,8 @@ void run_serialize_world_tests() {
 
     "with assignMissingUuids, saving twice writes the same text"_test = [] {
         ECS::Registry world;
-        const ECS::Entity a = world.spawnEntity("a");
-        world.spawnEntity("b");
+        const ECS::Entity a = metrov::spawnEntity(world, "a");
+        metrov::spawnEntity(world, "b");
         world.addComponent(a, Health{1, 2});
         serial::SaveOptions options;
         options.assignMissingUuids = true;
@@ -391,5 +393,75 @@ void run_serialize_world_tests() {
         scene.systems = {"Twin", "Twin"};
         const Json json = parseJson(serialize(world, nullptr, {}, &scene));
         expect(json["systems"] == Json::array({"Twin", "Twin"}));
+    };
+
+    // ---- SceneInfo: the "drawSystems" block
+
+    "serialize writes the draw systems of the scene, in order"_test = [] {
+        ECS::Registry world;
+        spawnWithUuid(world);
+        serial::SceneInfo scene;
+        scene.systems = {"Input"};
+        scene.drawSystems = {"Background", "Sprites", "Hud"};
+
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+
+        expect(json["drawSystems"] == Json::array({"Background", "Sprites", "Hud"}));
+        expect(json["systems"] == Json::array({"Input"}));
+        expect(json["entities"].size() == 1_u);
+    };
+
+    "serialize writes no drawSystems block without a SceneInfo"_test = [] {
+        ECS::Registry world;
+        const Json json = parseJson(serialize(world));
+        expect(!json.contains("drawSystems"));
+    };
+
+    "serialize writes an empty drawSystems block for a scene without draw systems"_test = [] {
+        ECS::Registry world;
+        const serial::SceneInfo scene;
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json.contains("drawSystems"));
+        expect(json["drawSystems"].is_array());
+        expect(json["drawSystems"].empty());
+    };
+
+    "serialize writes the draw systems as given, duplicates included"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Twin", "Twin"};
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json["drawSystems"] == Json::array({"Twin", "Twin"}));
+    };
+
+    // ---- SceneInfo: letsUpdateThrough, letsDrawThrough
+
+    "serialize writes neither overlay flag when both are false"_test = [] {
+        ECS::Registry world;
+        const serial::SceneInfo scene;
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(!json.contains("letsUpdateThrough"));
+        expect(!json.contains("letsDrawThrough"));
+    };
+
+    "serialize writes each overlay flag that is true, and only that one"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.letsDrawThrough = true;
+        Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json["letsDrawThrough"] == true);
+        expect(!json.contains("letsUpdateThrough"));
+
+        scene.letsUpdateThrough = true;
+        json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json["letsUpdateThrough"] == true);
+        expect(json["letsDrawThrough"] == true);
+    };
+
+    "serialize writes no overlay flag without a SceneInfo"_test = [] {
+        ECS::Registry world;
+        const Json json = parseJson(serialize(world));
+        expect(!json.contains("letsUpdateThrough"));
+        expect(!json.contains("letsDrawThrough"));
     };
 }

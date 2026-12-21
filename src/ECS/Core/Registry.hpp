@@ -12,7 +12,6 @@
 
 #include "Component/ComponentStore.hpp"
 #include "Entity/EntityManager.hpp"
-#include "Entity/Name.hpp"
 #include "CommandBuffer.hpp"
 #include "Resource/ResourceStore.hpp"
 #include "Query/View.hpp"
@@ -48,17 +47,16 @@ namespace ECS {
             Registry& operator=(const Registry&) = delete;
 
             /**
-             * @brief Creates an entity, with a Name component when name is not empty.
-             * @param name Optional display name, stored as an ECS::Name component.
+             * @brief Creates an entity, with no component.
              * @return Newly created entity handle. Under runDeferred, the
-             *         entity (and its Name) only exists after the flush, but
-             *         the handle can already receive components.
+             *         entity only exists after the flush, but the handle can
+             *         already receive components.
              */
-            Entity spawnEntity(const std::string& name = {}) {
+            Entity spawnEntity() {
                 if (_commands.recording()) {
-                    return spawnEntityDeferred(name);
+                    return spawnEntityDeferred();
                 }
-                return spawnEntityImmediate(name);
+                return spawnEntityImmediate();
             }
 
             /**
@@ -403,30 +401,22 @@ namespace ECS {
                 return _components.idsOf(entity.index());
             }
 
-            Entity spawnEntityImmediate(const std::string& name) {
+            Entity spawnEntityImmediate() {
                 const Entity entity = _entities.create();
                 _components.addEntity(entity.index());
-                addName(entity, name);
                 return entity;
             }
 
-            Entity spawnEntityDeferred(const std::string& name) {
+            Entity spawnEntityDeferred() {
                 const Entity entity = _entities.reserveIdentity();
                 // Not through mutate: the entity only becomes alive in this command.
-                _commands.push([this, entity, name] { commitSpawn(entity, name); });
+                _commands.push([this, entity] { commitSpawn(entity); });
                 return entity;
             }
 
-            void addName(Entity entity, const std::string& name) {
-                if (!name.empty()) {
-                    _components.insert(entity.index(), Name{name});
-                }
-            }
-
-            void commitSpawn(Entity entity, const std::string& name) {
+            void commitSpawn(Entity entity) {
                 _entities.commit(entity);
                 _components.addEntity(entity.index());
-                addName(entity, name);
             }
 
             void killEntityImmediate(Entity entity) {

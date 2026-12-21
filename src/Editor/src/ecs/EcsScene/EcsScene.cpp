@@ -38,7 +38,7 @@ constexpr std::size_t IndexLimit = static_cast<std::size_t>(IndexMask);
 
 const TypeInfo *nameType()
 {
-    return reflect::TypeRegistry::instance().find<ECS::Name>();
+    return reflect::TypeRegistry::instance().find<metrov::Name>();
 }
 
 // Integer conversions saturate instead of wrapping.
@@ -408,7 +408,7 @@ std::vector<EcsScene::ObjectId> EcsScene::roots() const
 std::string EcsScene::name(ObjectId id) const
 {
     const std::optional<ECS::Entity> target = entity(id);
-    return target ? _world.inspect().displayName(*target) : std::string();
+    return target ? metrov::displayName(_world, *target) : std::string();
 }
 
 EcsScene::ObjectId EcsScene::create(ObjectId parent, const std::string &name)
@@ -417,7 +417,7 @@ EcsScene::ObjectId EcsScene::create(ObjectId parent, const std::string &name)
         return InvalidId;
     ObjectId created = InvalidId;
     guarded("create an entity", [&] {
-        created = id(_world.spawnEntity(name));
+        created = id(metrov::spawnEntity(_world, name));
         return true;
     });
     return created;
@@ -436,10 +436,10 @@ bool EcsScene::rename(ObjectId id, const std::string &name)
 {
     const std::optional<ECS::Entity> target = entity(id);
     return target && !name.empty() && guarded("rename an entity", [&] {
-        if (_world.hasComponents<ECS::Name>(*target))
-            _world.getComponent<ECS::Name>(*target).value = name;
+        if (_world.hasComponents<metrov::Name>(*target))
+            _world.getComponent<metrov::Name>(*target).value = name;
         else
-            _world.addComponent(*target, ECS::Name{name});
+            _world.addComponent(*target, metrov::Name{name});
         return true;
     });
 }

@@ -1,7 +1,7 @@
 /*
     Created on: 11/17/26
     Filename: PlayerSystem.cpp
-    Description: Walks and hops every entity with a PlayerController, from the InputState resource.
+    Description: Walks and hops every entity with a PlayerController, from the engine's Input service.
 
     ███╗   ███╗███████╗████████╗██████╗  ██████╗ ██╗   ██╗
     ████╗ ████║██╔════╝╚══██╔══╝██╔══██╗██╔═══██╗██║   ██║
@@ -14,28 +14,38 @@
 #include "PlayerSystem.hpp"
 
 #include "Components/PlayerController.hpp"
-#include "Components/Transform.hpp"
-#include "Input/InputState.hpp"
+#include "Engine/Events/Events.hpp"
+#include "Events/Jumped.hpp"
 
-#include <utility>
+#include "Engine/Components/Transform.hpp"
+#include "Engine/Input/Input.hpp"
+#include "Engine/Services/Services.hpp"
+
+namespace playground {
 
 void PlayerSystem::update(ECS::Registry &world, const double dt)
 {
-    InputState input;
-    if (world.hasResource<InputState>()) {
-        // Consumed: if nothing refills it (the Viewport hidden behind a tab), no key stays held.
-        input = std::exchange(world.getResource<InputState>(), InputState{});
+    bool left = false;
+    bool right = false;
+    bool jump = false;
+    if (metrov::hasService<metrov::Input>(world)) {
+        const metrov::Input &input = metrov::getService<metrov::Input>(world);
+        left = input.isDown(metrov::Key::A) || input.isDown(metrov::Key::Left);
+        right = input.isDown(metrov::Key::D) || input.isDown(metrov::Key::Right);
+        jump = input.wasPressed(metrov::Key::Space);
     }
     const float step = static_cast<float>(dt);
-    const int direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const int direction = (right ? 1 : 0) - (left ? 1 : 0);
 
-    for (auto [entity, transform, controller] : world.view<Transform, PlayerController>()) {
-        Vec2f &feet = transform.position;
+    for (auto [entity, transform, controller] : world.view<metrov::Transform, PlayerController>()) {
+        gfx::Vec2 &feet = transform.position;
 
-        if (input.jumpPressed && !controller.airborne) {
+        if (jump && !controller.airborne) {
             controller.airborne = true;
             controller.velocityY = -controller.jumpSpeed;
             controller.landingLeft = 0.0f;
+            if (metrov::hasService<metrov::Events<Jumped>>(world))
+                metrov::getService<metrov::Events<Jumped>>(world).send({});
         }
 
         if (direction != 0) {
@@ -60,4 +70,6 @@ void PlayerSystem::update(ECS::Registry &world, const double dt)
             controller.landingLeft -= step;
         controller.walking = direction != 0;
     }
+}
+
 }

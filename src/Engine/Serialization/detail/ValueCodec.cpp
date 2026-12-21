@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace serial::detail {
+namespace metrov::serial::detail {
     using namespace ECS;   // this file only: the ECS types (Entity, reflect...) without prefix
 
     namespace {

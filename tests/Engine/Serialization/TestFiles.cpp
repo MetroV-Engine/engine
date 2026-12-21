@@ -8,8 +8,10 @@
 #include "Engine/Serialization/Serialization.hpp"
 #include "Serialization/Support/Helpers.hpp"
 #include "Serialization/Support/TestTypes.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using serial::loadFile;
 using serial::Report;
 using serial::saveFile;
@@ -41,7 +43,7 @@ namespace {
     }
 
     void makeWorld(ECS::Registry& world) {
-        const ECS::Entity entity = world.spawnEntity("saved");
+        const ECS::Entity entity = metrov::spawnEntity(world, "saved");
         world.addComponent(entity, Uuid{uuid::generate()});
         world.addComponent(entity, Health{11, 22});
     }
@@ -272,7 +274,7 @@ void run_file_tests() {
     "saveFile with assignMissingUuids writes the same file every time"_test = [] {
         TempDir dir;
         ECS::Registry world;
-        world.spawnEntity("scenery");
+        metrov::spawnEntity(world, "scenery");
         serial::SaveOptions options;
         options.assignMissingUuids = true;
 
@@ -307,5 +309,31 @@ void run_file_tests() {
         scene.systems = {"Before"};
         expect(!loadFile(world, dir.path() / "missing.json", nullptr, &scene));
         expect(scene.systems == std::vector<std::string>{"Before"});
+    };
+
+    "the draw systems of a scene survive saveFile then loadFile"_test = [] {
+        TempDir dir;
+        ECS::Registry source;
+        makeWorld(source);
+        serial::SceneInfo saved;
+        saved.systems = {"Input"};
+        saved.drawSystems = {"Background", "Sprites"};
+        expect(saveFile(source, dir.path() / "scene.json", nullptr, {}, &saved));
+
+        ECS::Registry target;
+        serial::SceneInfo loaded;
+        expect(loadFile(target, dir.path() / "scene.json", nullptr, &loaded));
+
+        expect(loaded.drawSystems == saved.drawSystems);
+        expect(loaded.systems == saved.systems);
+    };
+
+    "loadFile of a missing file leaves the draw systems of the SceneInfo untouched"_test = [] {
+        TempDir dir;
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Before"};
+        expect(!loadFile(world, dir.path() / "missing.json", nullptr, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Before"});
     };
 }

@@ -12,21 +12,22 @@
 */
 
 // The game: sky, hills, platforms and a bull (A/D or arrows walk, Space hops),
-// built from ECS entities that the Hierarchy lists and the Inspector edits.
-// Play (F5) runs the systems, Stop puts the level back.
+// loaded from scenes/level.json: ECS entities that the Hierarchy lists and the
+// Inspector edits, with the systems and draw systems the file names (the same
+// data the runtime runs). Play (F5) runs the systems, Stop puts the level back.
 //
-//   ./build/all/playground                    SDL3
-//   ./build/bgfx/playground --backend=bgfx   bgfx (the bgfx preset)
+//   ./build/all/playground                   bgfx (the default)
+//   ./build/all/playground --backend=sdl     SDL3
 
-#include "Level/Level/Level.hpp"
-#include "Rendering/TextureCache/TextureCache.hpp"
-#include "Systems/AnimationSystem/AnimationSystem.hpp"
-#include "Systems/CameraFollowSystem/CameraFollowSystem.hpp"
-#include "Systems/PlayerSystem/PlayerSystem.hpp"
 #include "GameView/GameView.hpp"
+#include "Playground.hpp"
 
-#include "Renderer/BasePath/BasePath.hpp"
-#include "Renderer/Font/Font.hpp"
+#include "Engine/Input/Input.hpp"
+#include "Engine/Rendering/RenderService.hpp"
+#include "Engine/Scenes/DataScene.hpp"
+#include "Engine/Services/Services.hpp"
+
+#include "Platform/Sdl/BasePath.hpp"
 #include "Renderer/RendererFactory/RendererFactory.hpp"
 
 #include "core/Editor/Editor.hpp"
@@ -36,42 +37,28 @@
 
 #include "ECS/ECS.hpp"
 
-#include <cstdint>
 #include <cstdio>
 #include <exception>
-#include <fstream>
-#include <iterator>
 #include <memory>
-#include <optional>
 #include <string>
-#include <vector>
 
 namespace {
 
-constexpr float FontPixelHeight = 24.0f;
 
 void printUsage(const char *program)
 {
-    std::printf("Usage: %s [--backend=sdl|bgfx]\n\n"
+    std::printf("Usage: %s [--backend=bgfx|sdl]\n\n"
                 "Opens the editor on the playground game.\n\n"
                 "%s"
                 "  --help, -h       Show this help\n",
         program, UiBackendOptionHelp);
 }
 
-std::vector<uint8_t> readFile(const std::string &path)
-{
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-        return {};
-    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-}
-
 } // namespace
 
 int main(int argc, char **argv)
 {
-    UiBackend uiBackend = UiBackend::Sdl;
+    UiBackend uiBackend = UiBackend::Bgfx;
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         if (const auto chosen = parseUiBackendOption(arg)) {
@@ -110,21 +97,28 @@ int main(int argc, char **argv)
             return 1;
         }
 
-        const std::vector<uint8_t> ttf = readFile(tools::pathNextToExecutable("assets/DejaVuSans.ttf"));
-        const std::unique_ptr<gfx::Font> font = gfx::Font::create(*renderer, ttf, FontPixelHeight);
-        if (font == nullptr)
+        // The textures and the font of the game, on the renderer: dies before it.
+        metrov::RenderService render(*renderer, tools::pathNextToExecutable("assets/"));
+        if (!playground::setUpRendering(render))
             logger.warning("Playground", "No font: the HUD has no text");
-        TextureCache textures(*renderer, tools::pathNextToExecutable("assets/"));
 
-        ECS::Registry world;
-        spawnLevel(world);
-        ECS::SystemManager systems;
-        systems.addSystem<PlayerSystem>(world);
-        systems.addSystem<AnimationSystem>(world);
-        systems.addSystem<CameraFollowSystem>(world);
+        // The engine's Input service, filled by the GameView: outlives the level that reads it.
+        metrov::Input input;
 
-        Editor editor(gui, world, systems);
-        GameView view(world, *renderer, textures, font.get(), [&editor] { return editor.playState(); });
+        // The level, its systems and its draw systems come from the file; onEnter() creates the latter two.
+        const std::string levelFile = tools::pathNextToExecutable("scenes/level.json");
+        const std::unique_ptr<metrov::DataScene> level = metrov::DataScene::fromFile(levelFile, "level");
+        if (level == nullptr) {
+            logger.error("Playground", "Cannot load " + levelFile + " (see the errors above)");
+            return 1;
+        }
+        level->registry().setResource<metrov::ServiceRef<metrov::Input>>(&input);
+        level->onEnter();
+        if (!level->loadReport().ok() || !level->loadReport().warnings.empty())
+            logger.warning("Playground", "The level loaded with errors or warnings (see above)");
+
+        Editor editor(gui, level->registry(), level->systems());
+        GameView view(level->registry(), *renderer, render, level->drawPass(), input, [&editor] { return editor.playState(); });
         editor.setViewportRenderer([&view](ImDrawList *drawList, ImVec2 min, ImVec2 max) { return view(drawList, min, max); });
         logger.info("Playground", std::string("Rendering through ") + renderer->backendName());
         editor.run();

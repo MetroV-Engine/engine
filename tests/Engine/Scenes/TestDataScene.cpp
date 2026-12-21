@@ -14,8 +14,10 @@
 #include "Engine/Scenes/DataScene.hpp"
 #include "Engine/Scenes/SceneManager.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 // Test systems and components, in a namespace of their own: the catalog and
 // the type registry are process-wide.
@@ -113,6 +115,14 @@ namespace {
         if (!systems.empty())
             text += R"("systems":)" + systems + ",";
         return text + R"("entities":)" + entities + "}";
+    }
+
+    // A scene file text with a "drawSystems" block, and optionally a "systems" one.
+    std::string drawSceneText(const std::string& drawSystems, const std::string& systems = "") {
+        std::string text = R"({"format":"metrov.world","version":1,)";
+        if (!systems.empty())
+            text += R"("systems":)" + systems + ",";
+        return text + R"("drawSystems":)" + drawSystems + R"(,"entities":[]})";
     }
 
     std::string twoEntities() {
@@ -741,5 +751,190 @@ void run_data_scene_tests() {
 
         expect(dstest::Log::clockSeenAtInit);
         engine.shutdown();
+    };
+
+    // ---- draw systems
+
+    "fromText loads the list of draw systems, without creating them"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::Second","drawtest::First"])"), "level");
+        expect((scene != nullptr) >> fatal);
+        expect(scene->info().drawSystems == std::vector<std::string>{"drawtest::Second", "drawtest::First"});
+        expect(scene->drawPass().empty());
+    };
+
+    "onEnter creates the draw systems of the file, in order"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::Second","drawtest::First"])",
+                                                       R"(["dstest::First"])"), "level");
+        scene->onEnter();
+        expect(scene->drawPass().names() == std::vector<std::string>{"drawtest::Second", "drawtest::First"});
+        expect(scene->systems().names() == std::vector<std::string>{"dstest::First"});
+        expect(scene->loadReport().ok());
+        expect(scene->loadReport().warnings.empty());
+    };
+
+    "onEnter creates the draw systems once, even when called again"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+        scene->onEnter();
+        scene->onEnter();
+        expect(scene->drawPass().size() == 1_u);
+    };
+
+    "the draw systems of the file are created before the setup, which may add its own"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+        std::vector<std::string> seenBySetup;
+        scene->setSetup([&seenBySetup](DataScene& self) {
+            seenBySetup = self.drawPass().names();
+            self.drawPass().add(std::make_unique<drawtest::Second>());
+        });
+        scene->onEnter();
+        expect(seenBySetup == std::vector<std::string>{"drawtest::First"});
+        expect(scene->drawPass().names() == std::vector<std::string>{"drawtest::First", "drawtest::Second"});
+        expect(scene->info().drawSystems == std::vector<std::string>{"drawtest::First"});
+    };
+
+    "a scene without a drawSystems block has no draw systems"_test = [] {
+        auto scene = DataScene::fromText(sceneText(R"(["dstest::First"])"), "level");
+        scene->onEnter();
+        expect(scene->drawPass().empty());
+        expect(scene->info().drawSystems.empty());
+    };
+
+    "an unknown draw system is a warning in loadReport, and the others are created"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First","dstest::NoSuchDraw"])"), "level");
+        scene->onEnter();
+        expect(scene->drawPass().names() == std::vector<std::string>{"drawtest::First"});
+        expect(scene->loadReport().ok());
+        expect(contains(scene->loadReport().warnings, "unknown draw system 'dstest::NoSuchDraw'"));
+    };
+
+    "a drawSystems block that is not an array gives no scene"_test = [] {
+        serial::Report report;
+        expect(DataScene::fromText(drawSceneText(R"("drawtest::First")"), "level", &report) == nullptr);
+        expect(contains(report.errors, "'drawSystems' must be an array"));
+    };
+
+    "the report handler gets the draw system warnings too"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["dstest::NoSuchDraw"])"), "level");
+        serial::Report seen;
+        scene->setReportHandler([&seen](const std::string&, const serial::Report& report) { seen = report; });
+        scene->onEnter();
+        expect(contains(seen.warnings, "unknown draw system"));
+    };
+
+    // ---- setDrawSystems
+
+    "setDrawSystems replaces the draw systems that save writes and the next load creates"_test = [] {
+        TempDir dir;
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+
+        scene->setDrawSystems({"drawtest::Second", "drawtest::First"});
+        expect(scene->info().drawSystems == std::vector<std::string>{"drawtest::Second", "drawtest::First"});
+        expect(scene->save(dir.path("saved.json")));
+
+        auto reloaded = DataScene::fromFile(dir.path("saved.json"));
+        reloaded->onEnter();
+        expect(reloaded->drawPass().names() == std::vector<std::string>{"drawtest::Second", "drawtest::First"});
+    };
+
+    "setDrawSystems with an empty list removes every draw system from the data"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+        scene->setDrawSystems({});
+        expect(scene->info().drawSystems.empty());
+    };
+
+    "setDrawSystems called before onEnter changes the draw pass onEnter builds"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+        scene->setDrawSystems({"drawtest::Second"});
+        scene->onEnter();
+        expect(scene->drawPass().names() == std::vector<std::string>{"drawtest::Second"});
+    };
+
+    "setDrawSystems does not touch the draw pass already built"_test = [] {
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+        scene->onEnter();
+        scene->setDrawSystems({"drawtest::Second"});
+        expect(scene->drawPass().names() == std::vector<std::string>{"drawtest::First"});
+        expect(scene->info().drawSystems == std::vector<std::string>{"drawtest::Second"});
+    };
+
+    "setDrawSystems skips empty names with a warning in the given report, and keeps unknown names"_test = [] {
+        auto scene = DataScene::fromText(sceneText(""), "level");
+        serial::Report report;
+        scene->setDrawSystems({"drawtest::First", "", "NoSuchDraw"}, &report);
+        expect(scene->info().drawSystems == std::vector<std::string>{"drawtest::First", "NoSuchDraw"});
+        expect(report.warnings ==
+               std::vector<std::string>{"setDrawSystems: drawSystems[1]: a draw system name must be a non-empty string, skipped"});
+    };
+
+    "setDrawSystems does not write to loadReport, nor touch the systems"_test = [] {
+        auto scene = DataScene::fromText(sceneText(R"(["dstest::First"])"), "level");
+        scene->setDrawSystems({""});
+        expect(scene->loadReport().warnings.empty());
+        expect(scene->info().drawSystems.empty());
+        expect(scene->info().systems == std::vector<std::string>{"dstest::First"});
+    };
+
+    "setDrawSystems appends to the given report without clearing it"_test = [] {
+        auto scene = DataScene::fromText(sceneText(""), "level");
+        serial::Report report;
+        report.errors.push_back("earlier");
+        scene->setDrawSystems({"drawtest::First"}, &report);
+        expect(report.errors == std::vector<std::string>{"earlier"});
+        expect(report.warnings.empty());
+    };
+
+    // ---- save: draw systems
+
+    "save writes the draw systems of the data, not the ones the code added"_test = [] {
+        TempDir dir;
+        auto scene = DataScene::fromText(drawSceneText(R"(["drawtest::First"])"), "level");
+        scene->setSetup([](DataScene& self) { self.drawPass().add("drawtest::Second"); });
+        scene->onEnter();
+        expect(scene->save(dir.path("saved.json")));
+
+        auto reloaded = DataScene::fromFile(dir.path("saved.json"));
+        expect(reloaded->info().drawSystems == std::vector<std::string>{"drawtest::First"});
+    };
+
+    "save of a scene without draw systems writes an empty drawSystems block"_test = [] {
+        TempDir dir;
+        auto scene = DataScene::fromText(sceneText(""), "level");
+        expect(scene->save(dir.path("saved.json")));
+        std::ifstream file(dir.path("saved.json"));
+        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        expect(text.find(R"("drawSystems": [])") != std::string::npos);
+    };
+
+    // ---- overlay flags (letsUpdateThrough, letsDrawThrough)
+
+    "a scene file without overlay flags gives a scene that lets nothing through"_test = [] {
+        auto scene = DataScene::fromText(sceneText(""), "level");
+        expect(!scene->letsUpdateThrough);
+        expect(!scene->letsDrawThrough);
+    };
+
+    "the scene takes its overlay flags from its file"_test = [] {
+        const std::string text =
+            R"({"format":"metrov.world","version":1,"letsDrawThrough":true,"entities":[]})";
+        auto pause = DataScene::fromText(text, "pause");
+        expect(pause->letsDrawThrough);
+        expect(!pause->letsUpdateThrough);
+    };
+
+    "save writes the scene's own overlay flags, changed after the load"_test = [] {
+        TempDir dir;
+        auto scene = DataScene::fromText(sceneText(""), "hud");
+        scene->letsUpdateThrough = true;
+        scene->letsDrawThrough = true;
+        expect(scene->save(dir.path("hud.json")));
+        expect(scene->info().letsUpdateThrough);
+
+        auto reloaded = DataScene::fromFile(dir.path("hud.json"));
+        expect(reloaded->letsUpdateThrough);
+        expect(reloaded->letsDrawThrough);
+
+        reloaded->letsDrawThrough = false;
+        expect(reloaded->save(dir.path("hud.json")));
+        expect(!DataScene::fromFile(dir.path("hud.json"))->letsDrawThrough);
     };
 }

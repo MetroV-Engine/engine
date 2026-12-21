@@ -13,20 +13,26 @@
 
 #include "CameraFollowSystem.hpp"
 
-#include "Components/Camera.hpp"
-#include "Components/Transform.hpp"
+#include "Components/CameraFollow.hpp"
+
+#include "Engine/Components/Transform.hpp"
+#include "Engine/Components/Name.hpp"
+
+namespace playground {
 
 void CameraFollowSystem::update(ECS::Registry &world, double)
 {
-    for (auto [camera, cameraTransform, settings] : world.view<Transform, Camera>()) {
-        if (settings.followTarget.empty())
+    for (auto [camera, cameraTransform, settings] : world.view<metrov::Transform, CameraFollow>()) {
+        if (settings.target.empty())
             continue;
-        for (auto [target, name, targetTransform] : world.view<ECS::Name, Transform>()) {
+        for (auto [target, name, targetTransform] : world.view<metrov::Name, metrov::Transform>()) {
             // Only x: following the hops would bob the whole view.
-            if (name.value == settings.followTarget && target != camera) {
+            if (name.value == settings.target && target != camera) {
                 cameraTransform.position.x = targetTransform.position.x;
                 break;
             }
         }
     }
+}
+
 }

@@ -27,6 +27,7 @@
 
 #include "ECS/ECS.hpp"
 #include "ECS/Reflection/Reflection.hpp"
+#include "Engine/Components/Name.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -211,7 +212,7 @@ public:
 
 void populate(ECS::Registry &world)
 {
-    const ECS::Entity player = world.spawnEntity("Player");
+    const ECS::Entity player = metrov::spawnEntity(world, "Player");
     world.addComponent(player, Transform{{120.0f, 200.0f}});
     world.addComponent(player, Velocity{{90.0f, 40.0f}});
     world.addComponent(player, Body{18.0f, {0.3f, 0.8f, 0.4f, 1.0f}});
@@ -219,7 +220,7 @@ void populate(ECS::Registry &world)
     world.addComponent(player, Character{"Hero", Team::Player, 3, {"hero", "controllable"}});
 
     for (int i = 1; i <= 3; i++) {
-        const ECS::Entity slime = world.spawnEntity("Slime " + std::to_string(i));
+        const ECS::Entity slime = metrov::spawnEntity(world, "Slime " + std::to_string(i));
         world.addComponent(slime, Transform{{150.0f * static_cast<float>(i) + 60.0f, 90.0f}});
         world.addComponent(slime, Velocity{{-50.0f * static_cast<float>(i), 70.0f}});
         world.addComponent(slime, Body{12.0f, {0.9f, 0.3f, 0.3f, 1.0f}});
@@ -228,7 +229,7 @@ void populate(ECS::Registry &world)
         world.addComponent(slime, Pulse{{10.0f, 14.0f}, 3.0f + static_cast<float>(i)});
     }
 
-    const ECS::Entity coin = world.spawnEntity("Coin");
+    const ECS::Entity coin = metrov::spawnEntity(world, "Coin");
     world.addComponent(coin, Transform{{320.0f, 300.0f}});
     world.addComponent(coin, Body{6.0f, {1.0f, 0.85f, 0.2f, 1.0f}});
     world.addComponent(coin, Pulse{{5.0f, 8.0f}, 4.0f});
@@ -266,7 +267,7 @@ namespace {
 
 void printUsage(const char *program)
 {
-    std::printf("Usage: %s [--backend=sdl|bgfx]\n\n"
+    std::printf("Usage: %s [--backend=bgfx|sdl]\n\n"
                 "Opens the editor on a small ECS world (moving and pulsing shapes).\n\n"
                 "%s"
                 "  --help, -h       Show this help\n",
@@ -277,7 +278,7 @@ void printUsage(const char *program)
 
 int main(int argc, char **argv)
 {
-    UiBackend backend = UiBackend::Sdl;
+    UiBackend backend = UiBackend::Bgfx;
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         if (const auto chosen = parseUiBackendOption(arg)) {

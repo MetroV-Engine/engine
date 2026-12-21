@@ -7,6 +7,7 @@
 #include "Engine/Services/Services.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     static_assert(!std::is_copy_constructible_v<Services>, "services own objects: not copyable");

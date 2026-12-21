@@ -32,6 +32,7 @@
 #include "core/Editor/Editor.hpp"
 #include "core/GuiContext/GuiContext.hpp"
 #include "ecs/EcsBackend/EcsBackend.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
 
@@ -64,7 +65,7 @@ namespace {
                 thing.position.y += thing.velocity.y * static_cast<float>(dt);
             }
             if (updates == 3)
-                world.spawnEntity("spawned in play");
+                metrov::spawnEntity(world, "spawned in play");
         }
         const std::string name() const override { return "MoveSystem"; }
     };
@@ -268,7 +269,7 @@ void run_editor_on_ecs_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         MoveSystem &move = systems.addSystem<MoveSystem>(world);
-        const ECS::Entity a = world.spawnEntity("A");
+        const ECS::Entity a = metrov::spawnEntity(world, "A");
         world.addComponent(a, LiveThing{{10, 20}});
         const ECS::Entity b = world.spawnEntity();
         world.addComponent(b, LiveThing{{30, 40}});
@@ -300,7 +301,7 @@ void run_editor_on_ecs_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         MoveSystem &move = systems.addSystem<MoveSystem>(world);
-        const ECS::Entity a = world.spawnEntity("A");
+        const ECS::Entity a = metrov::spawnEntity(world, "A");
         world.addComponent(a, LiveThing{{10, 20}});
 
         Logger::instance().clear();
@@ -337,7 +338,7 @@ void run_editor_on_ecs_tests()
     "objects cannot be created during Play, even with the shortcut"_test = [] {
         ECS::Registry world;
         ECS::SystemManager systems;
-        world.spawnEntity("A");
+        metrov::spawnEntity(world, "A");
 
         Logger::instance().clear();
         const Run run = runEditor(world, systems,
@@ -362,7 +363,7 @@ void run_editor_on_ecs_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         for (int i = 0; i < 300; i++)
-            world.spawnEntity("Entity " + std::to_string(i));
+            metrov::spawnEntity(world, "Entity " + std::to_string(i));
 
         const Run run = runEditor(world, systems, {{3, {"select last"}}, {10, {"measure hierarchy scroll"}}, {12, {"quit"}}});
 
@@ -374,7 +375,7 @@ void run_editor_on_ecs_tests()
         ECS::Registry world;
         ECS::SystemManager systems;
         for (int i = 0; i < 300; i++)
-            world.spawnEntity("Entity " + std::to_string(i));
+            metrov::spawnEntity(world, "Entity " + std::to_string(i));
 
         // "Entity 1" lists Entity 1, 10 to 19 and 100 to 199, not Entity 299.
         const Run run = runEditor(world, systems,
@@ -429,7 +430,7 @@ void run_editor_on_ecs_tests()
     "levels are saved, created, opened and renamed from the console"_test = [] {
         ECS::Registry world;
         ECS::SystemManager systems;
-        world.spawnEntity("A");
+        metrov::spawnEntity(world, "A");
 
         Logger::instance().clear();
         const Run run = runEditor(world, systems,
@@ -447,7 +448,7 @@ void run_editor_on_ecs_tests()
     "levels do not change during Play, nor over unsaved changes"_test = [] {
         ECS::Registry world;
         ECS::SystemManager systems;
-        world.spawnEntity("A");
+        metrov::spawnEntity(world, "A");
 
         Logger::instance().clear();
         const Run run = runEditor(world, systems,

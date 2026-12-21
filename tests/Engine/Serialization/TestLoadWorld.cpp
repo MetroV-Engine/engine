@@ -5,8 +5,10 @@
 #include "Engine/Serialization/Serialization.hpp"
 #include "Serialization/Support/Helpers.hpp"
 #include "Serialization/Support/TestTypes.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 using serial::load;
 using serial::Report;
 using serial::serialize;
@@ -35,10 +37,16 @@ namespace {
         return R"({"format":"metrov.world","version":1,"systems":)" + systems + R"(,"entities":)" + entities + "}";
     }
 
+    // A world text with a "drawSystems" block (written as given, any JSON).
+    std::string drawText(const std::string& drawSystems, const std::string& entities = "[]") {
+        return R"({"format":"metrov.world","version":1,"drawSystems":)" + drawSystems + R"(,"entities":)" + entities +
+               "}";
+    }
+
     // A text that must be refused, and leave the world as it was.
     void expectRefused(const std::string& text, const std::string& errorPart = "") {
         ECS::Registry world;
-        world.spawnEntity("existing");
+        metrov::spawnEntity(world, "existing");
         Report report;
         expect(!load(world, text, &report));
         expect(!report.ok());
@@ -54,7 +62,7 @@ void run_load_world_tests() {
     "load creates the entities with their id and their components"_test = [] {
         ECS::Registry world;
         Report report;
-        const std::string text = worldText("[" + entity(A, R"({"sertest::Health":{"current":7,"max":9},"ECS::Name":{"value":"hero"}})") + "]");
+        const std::string text = worldText("[" + entity(A, R"({"sertest::Health":{"current":7,"max":9},"metrov::Name":{"value":"hero"}})") + "]");
 
         expect(load(world, text, &report));
 
@@ -65,7 +73,7 @@ void run_load_world_tests() {
         expect(world.isAlive(hero));
         expect(world.getComponent<Health>(hero).current == 7);
         expect(world.getComponent<Health>(hero).max == 9);
-        expect(world.getComponent<ECS::Name>(hero).value == "hero");
+        expect(world.getComponent<metrov::Name>(hero).value == "hero");
     };
 
     "load of an empty list does nothing"_test = [] {
@@ -84,16 +92,16 @@ void run_load_world_tests() {
 
     "load adds to the entities already in the world"_test = [] {
         ECS::Registry world;
-        const ECS::Entity existing = world.spawnEntity("existing");
+        const ECS::Entity existing = metrov::spawnEntity(world, "existing");
         expect(load(world, worldText("[" + entity(A) + "]")));
         expect(world.entityCount() == std::size_t{2});
         expect(world.isAlive(existing));
-        expect(world.getComponent<ECS::Name>(existing).value == "existing");
+        expect(world.getComponent<metrov::Name>(existing).value == "existing");
     };
 
     "a world reads back identical after save and load"_test = [] {
         ECS::Registry source;
-        const ECS::Entity a = source.spawnEntity("a");
+        const ECS::Entity a = metrov::spawnEntity(source, "a");
         source.addComponent(a, Uuid{uuid::generate()});
         source.addComponent(a, Health{1, 2});
         const ECS::Entity b = source.spawnEntity();
@@ -218,9 +226,9 @@ void run_load_world_tests() {
     "a Uuid among the components is ignored, the id of the entity wins"_test = [] {
         ECS::Registry world;
         Report report;
-        const std::string other = R"({"Uuid":{"high":1,"low":2}})";
+        const std::string other = R"({"metrov::Uuid":{"high":1,"low":2}})";
         expect(load(world, worldText("[" + entity(A, other) + "]"), &report));
-        expect(hasWarning(report, "Uuid"));
+        expect(hasWarning(report, "metrov::Uuid"));
         expect(world.getComponent<Uuid>(find(world, A)) == *uuid::fromString(A));
     };
 
@@ -436,5 +444,121 @@ void run_load_world_tests() {
         expect(report.warnings.size() == std::size_t{4});
         expect(hasWarning(report, "systems[1]"));
         expect(hasWarning(report, "systems[2]"));
+    };
+
+    // ---- SceneInfo: the "drawSystems" block
+
+    "load gives the draw systems of the text, in order"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        expect(load(world, drawText(R"(["Background","Sprites","Hud"])"), &report, &scene));
+        expect(report.ok());
+        expect(scene.drawSystems == std::vector<std::string>{"Background", "Sprites", "Hud"});
+        expect(scene.systems.empty());
+    };
+
+    "load reads the systems and the draw systems of one text"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        const std::string text =
+            R"({"format":"metrov.world","version":1,"systems":["Move"],"drawSystems":["Sprites"],"entities":[]})";
+        expect(load(world, text, nullptr, &scene));
+        expect(scene.systems == std::vector<std::string>{"Move"});
+        expect(scene.drawSystems == std::vector<std::string>{"Sprites"});
+    };
+
+    "load gives no draw systems for a text without a drawSystems block"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Stale"};   // replaced, not appended to
+        expect(load(world, sceneText(R"(["Movement"])"), nullptr, &scene));
+        expect(scene.drawSystems.empty());
+    };
+
+    "load gives an empty list for an empty drawSystems block"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        expect(load(world, drawText("[]"), nullptr, &scene));
+        expect(scene.drawSystems.empty());
+    };
+
+    "load keeps duplicated draw system names"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        expect(load(world, drawText(R"(["Twin","Twin"])"), nullptr, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Twin", "Twin"});
+    };
+
+    "a drawSystems block that is not an array is refused"_test = [] {
+        expectRefused(drawText(R"("Sprites")", "[" + entity(A) + "]"), "'drawSystems' must be an array of draw system names");
+        expectRefused(drawText(R"({"Sprites":true})"), "'drawSystems' must be an array");
+        expectRefused(drawText("null"), "'drawSystems' must be an array");
+    };
+
+    "a bad systems block and a bad drawSystems block are both reported"_test = [] {
+        ECS::Registry world;
+        Report report;
+        const std::string text = R"({"format":"metrov.world","version":1,"systems":1,"drawSystems":2,"entities":[]})";
+        expect(!load(world, text, &report));
+        expect(hasError(report, "'systems' must be an array"));
+        expect(hasError(report, "'drawSystems' must be an array"));
+    };
+
+    "a refused text leaves the draw systems of the SceneInfo untouched"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.drawSystems = {"Before"};
+        expect(!load(world, drawText(R"(["Sprites"])", R"([{"id":"not an id"}])"), nullptr, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Before"});
+    };
+
+    "a draw system name that is not a non-empty string is skipped with a warning"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        expect(load(world, drawText(R"(["Background", 3, "", null, {"a":1}, "Sprites"])"), &report, &scene));
+        expect(scene.drawSystems == std::vector<std::string>{"Background", "Sprites"});
+        expect(report.warnings.size() == std::size_t{4});
+        expect(hasWarning(report, "drawSystems[1]: a draw system name must be a non-empty string"));
+        expect(hasWarning(report, "drawSystems[2]"));
+    };
+
+    // ---- SceneInfo: letsUpdateThrough, letsDrawThrough
+
+    "load gives both overlay flags false for a text without them"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.letsUpdateThrough = true;   // replaced, like the systems
+        scene.letsDrawThrough = true;
+        expect(load(world, worldText("[]"), nullptr, &scene));
+        expect(!scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
+    };
+
+    "load reads the overlay flags of the text"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        const std::string text =
+            R"({"format":"metrov.world","version":1,"letsUpdateThrough":true,"letsDrawThrough":false,"entities":[]})";
+        expect(load(world, text, &report, &scene));
+        expect(report.ok());
+        expect(scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
+    };
+
+    "an overlay flag that is not a boolean is a warning and stays false; the load goes on"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        const std::string text = R"({"format":"metrov.world","version":1,"letsUpdateThrough":"yes",)"
+                                 R"("letsDrawThrough":1,"entities":[)" + entity(A) + "]}";
+        expect(load(world, text, &report, &scene));
+        expect(!scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
+        expect(report.errors.empty());
+        expect(report.warnings.size() == std::size_t{2});
+        expect(world.entityCount() == std::size_t{1});
     };
 }

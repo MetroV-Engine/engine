@@ -13,6 +13,7 @@
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "ENGINE_RENDERER_BGFX": "ON",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/vcpkg/scripts/buildsystems/vcpkg.cmake"
       }
     },
@@ -47,22 +48,6 @@
       "cacheVariables": {
         "ENGINE_ENABLE_COVERAGE": "ON"
       }
-    },
-    {
-      "name": "bgfx",
-      "displayName": "Everything to run the project, with the bgfx backend (slow first build: fetches bgfx and its shader compiler)",
-      "inherits": "all",
-      "cacheVariables": {
-        "ENGINE_RENDERER_BGFX": "ON"
-      }
-    },
-    {
-      "name": "bgfx-tests",
-      "displayName": "Everything plus the unit tests, with the bgfx backend",
-      "inherits": "tests",
-      "cacheVariables": {
-        "ENGINE_RENDERER_BGFX": "ON"
-      }
     }
   ],
   "buildPresets": [
@@ -81,14 +66,6 @@
     {
       "name": "coverage",
       "configurePreset": "coverage"
-    },
-    {
-      "name": "bgfx",
-      "configurePreset": "bgfx"
-    },
-    {
-      "name": "bgfx-tests",
-      "configurePreset": "bgfx-tests"
     }
   ],
   "testPresets": [
@@ -102,13 +79,6 @@
     {
       "name": "coverage",
       "configurePreset": "coverage",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "bgfx-tests",
-      "configurePreset": "bgfx-tests",
       "output": {
         "outputOnFailure": true
       }

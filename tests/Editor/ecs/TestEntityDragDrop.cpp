@@ -30,6 +30,7 @@
 #include "core/GuiContext/GuiContext.hpp"
 #include "ecs/EcsBackend/EcsBackend.hpp"
 #include "panels/ViewportTransformTool/ViewportTransformTool.hpp"
+#include "Engine/Components/Name.hpp"
 
 using namespace boost::ut;
 
@@ -288,7 +289,7 @@ void run_entity_drag_drop_tests()
 
     "dragging an object in the Viewport selects and moves it"_test = [] {
         ECS::Registry world;
-        const ECS::Entity moved = world.spawnEntity("Moved");
+        const ECS::Entity moved = metrov::spawnEntity(world, "Moved");
         world.addComponent(moved, Transform{{100, 80}});
 
         const DragResult result = runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{220, 150}});
@@ -300,7 +301,7 @@ void run_entity_drag_drop_tests()
 
     "clicking away from every object moves nothing"_test = [] {
         ECS::Registry world;
-        const ECS::Entity still = world.spawnEntity("Still");
+        const ECS::Entity still = metrov::spawnEntity(world, "Still");
         world.addComponent(still, Transform{{100, 80}});
 
         const DragResult result = runDrag(world, {.moveFrom = Vec2{10, 10}, .moveTo = Vec2{220, 150}});
@@ -311,7 +312,7 @@ void run_entity_drag_drop_tests()
 
     "clicking empty space in the Viewport clears the selection"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}});
 
         // Selects the box, then presses far from it and from its handles.
@@ -324,7 +325,7 @@ void run_entity_drag_drop_tests()
 
     "objects cannot be moved during Play"_test = [] {
         ECS::Registry world;
-        const ECS::Entity still = world.spawnEntity("Still");
+        const ECS::Entity still = metrov::spawnEntity(world, "Still");
         world.addComponent(still, Transform{{100, 80}});
 
         const DragResult result = runDrag(world, {.play = PlayMoment::BeforeDrag, .moveFrom = Vec2{100, 80}, .moveTo = Vec2{220, 150}});
@@ -335,7 +336,7 @@ void run_entity_drag_drop_tests()
 
     "dragging the X handle scales the selected object horizontally"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}});
 
         runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{100, 80}, .selectFirst = true,
@@ -348,7 +349,7 @@ void run_entity_drag_drop_tests()
 
     "dragging the Y handle scales the selected object vertically"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}});
 
         runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{100, 80}, .selectFirst = true,
@@ -360,7 +361,7 @@ void run_entity_drag_drop_tests()
 
     "dragging the corner handle scales both axes"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}, {2, 1}});
 
         runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{100, 80}, .selectFirst = true,
@@ -372,7 +373,7 @@ void run_entity_drag_drop_tests()
 
     "only the selected object has scale handles"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}});
 
         const DragResult result = runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{100, 80},
@@ -386,7 +387,7 @@ void run_entity_drag_drop_tests()
 
     "objects cannot be scaled during Play"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}});
 
         const DragResult result = runDrag(world, {.play = PlayMoment::BeforeDrag, .moveFrom = Vec2{100, 80}, .moveTo = Vec2{100, 80},
@@ -398,7 +399,7 @@ void run_entity_drag_drop_tests()
 
     "with snapping on, a moved object lands on the grid"_test = [] {
         ECS::Registry world;
-        const ECS::Entity moved = world.spawnEntity("Moved");
+        const ECS::Entity moved = metrov::spawnEntity(world, "Moved");
         world.addComponent(moved, Transform{{100, 80}});
 
         runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{123, 147}, .snapGrid = 10});
@@ -420,7 +421,7 @@ void run_entity_drag_drop_tests()
 
     "with snapping on, scales step by tenths"_test = [] {
         ECS::Registry world;
-        const ECS::Entity box = world.spawnEntity("Box");
+        const ECS::Entity box = metrov::spawnEntity(world, "Box");
         world.addComponent(box, Transform{{100, 80}});
 
         runDrag(world, {.moveFrom = Vec2{100, 80}, .moveTo = Vec2{100, 80}, .selectFirst = true,
@@ -450,7 +451,7 @@ void run_entity_drag_drop_tests()
 
     "dropping a template on the Hierarchy creates its entity and selects it"_test = [] {
         ECS::Registry world;
-        world.spawnEntity("A");
+        metrov::spawnEntity(world, "A");
         Logger::instance().clear();
 
         const DragResult result = runDrag(world, {.templateIndex = 1, .target = "Hierarchy"});

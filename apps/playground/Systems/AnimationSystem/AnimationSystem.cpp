@@ -15,9 +15,11 @@
 
 #include "Components/Animator.hpp"
 #include "Components/PlayerController.hpp"
-#include "Components/Sprite.hpp"
+#include "Engine/Components/Sprite.hpp"
 
 #include <cmath>
+
+namespace playground {
 
 namespace {
 
@@ -60,27 +62,29 @@ void AnimationSystem::update(ECS::Registry &world, const double dt)
 {
     const float step = static_cast<float>(dt);
 
-    for (auto [entity, sprite, animator, controller] : world.view<Sprite, Animator, PlayerController>()) {
+    for (auto [entity, sprite, animator, controller] : world.view<metrov::Sprite, Animator, PlayerController>()) {
         if (controller.airborne || controller.landingLeft > 0.0f) {
             enter(animator, Jump, LandingFrame);
             animator.frame = controller.airborne ? (controller.velocityY < 0.0f ? RisingFrame : FallingFrame) : LandingFrame;
-            sprite.sheet = animator.jump.sheet.empty() ? animator.walk.sheet : animator.jump.sheet;
+            sprite.texture = animator.jump.sheet.empty() ? animator.walk.sheet : animator.jump.sheet;
         } else if (controller.walking) {
             enter(animator, Walk, StandingFrame);
             advance(animator, animator.walk, step);
-            sprite.sheet = animator.walk.sheet;
+            sprite.texture = animator.walk.sheet;
         } else if (animator.idle.sheet.empty()) {
             enter(animator, Idle, StandingFrame);
             animator.frame = StandingFrame;
-            sprite.sheet = animator.walk.sheet;
+            sprite.texture = animator.walk.sheet;
         } else {
             // Every stop starts a fresh breath, never halfway through the tail swish.
             enter(animator, Idle, 0);
             advance(animator, animator.idle, step);
-            sprite.sheet = animator.idle.sheet;
+            sprite.texture = animator.idle.sheet;
         }
 
         sprite.frame = animator.frame;
         sprite.flipX = controller.facingLeft;
     }
+}
+
 }

@@ -33,7 +33,7 @@ for (const std::string& warning : report.warnings) std::cerr << warning << "\n";
 An `ECS::Entity` handle only means something inside its Registry: after a
 reload its index, generation and WorldId are all different. Entities are
 therefore identified in the text by an `Uuid`, a component of the entity
-(reflected like `ECS::Name`). A reference between entities (a field of type
+(`metrov::Uuid`, reflected like `metrov::Name`). A reference between entities (a field of type
 `ECS::Entity`) is written as the Uuid of its target.
 
 - An entity without a Uuid gets a temporary one **in the text only**; the
@@ -56,11 +56,12 @@ therefore identified in the text by an `Uuid`, a component of the entity
   "format": "metrov.world",
   "version": 1,
   "systems": ["InputSystem", "MovementSystem"],
+  "drawSystems": ["MyGame::BackgroundDraw", "MyGame::SpriteDraw"],
   "entities": [
     {
       "id": "3f2a9c1e-5b7d-4e08-9a41-c2d6e8f01b37",
       "components": {
-        "ECS::Name": { "value": "player" },
+        "metrov::Name": { "value": "player" },
         "Health": { "current": 75, "max": 100 },
         "Follow": { "target": "9d41b0c7-2e6f-4a13-8c55-1f7a3b9e4d20" }
       }
@@ -76,7 +77,16 @@ therefore identified in the text by an `Uuid`, a component of the entity
   `load(world, text, report, &scene)` hands it back (`saveFile` and
   `loadFile` too). Without a `SceneInfo`, nothing is written, and a block in
   the text is read and checked but not returned. A `DataScene`
-  (`Engine/Scenes/`) creates these systems.
+  ([Scenes](../Scenes/README.md)) creates these systems.
+- `"drawSystems"` (optional) lists the names of the scene's draw systems, in
+  call order (names of the `DrawSystemCatalog`, see [Rendering](../Rendering/README.md)). It
+  is read, checked and written exactly like `"systems"`, through
+  `SceneInfo::drawSystems`; a `DataScene` builds its `DrawPass` from it.
+- `"letsUpdateThrough"` and `"letsDrawThrough"` (optional booleans, false
+  when absent) say what the scene lets through to the scenes below it on
+  the stack (`SceneInfo`, then `Scene`'s flags of the same name: see
+  [Scenes](../Scenes/README.md#the-stack)). Written only when true. A value that is
+  not a boolean is a warning and stays false.
 - Components are keyed by their reflected name; fields keep their declaration order.
 - Scalars are JSON values. Enums are their integer value. `std::vector` and
   `std::array` are arrays, `std::optional` is the value or `null`, maps are
@@ -96,10 +106,10 @@ An unknown component or field, or a value of the wrong type, is a warning and
 the default value stays. So does a number that does not fit its field: an
 integer out of range, a value too large for an enum's type or for a `float`
 (it is never truncated or turned into infinity). A system name that is not a
-non-empty string is skipped with a warning. These are errors, and nothing is created: text that is
+non-empty string (in `"systems"` or `"drawSystems"`) is skipped with a warning. These are errors, and nothing is created: text that is
 not JSON, a wrong `format`, a `version` newer than this build, an entity
 without a valid `id`, an id that appears twice or is already in the world, a
-`"systems"` block that is not an array.
+`"systems"` or `"drawSystems"` block that is not an array.
 
 ## Loading into an existing value
 

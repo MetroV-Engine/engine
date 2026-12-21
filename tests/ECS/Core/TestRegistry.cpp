@@ -64,34 +64,25 @@ namespace {
         };
     }
 
-    void test_spawn_entity_with_name_stores_name() {
-        "spawnEntity with a name adds a Name component"_test = [] {
+    void test_spawn_entity_has_no_component() {
+        "spawnEntity creates an entity with no component"_test = [] {
             ECS::Registry registry;
-            const auto entity = registry.spawnEntity("Player");
-            expect(registry.getComponent<ECS::Name>(entity).value == "Player");
-        };
-    }
-
-    void test_spawn_entity_without_name_has_empty_name() {
-        "spawnEntity without a name, or with an empty one, adds no Name"_test = [] {
-            ECS::Registry registry;
-            const auto unnamed = registry.spawnEntity();
-            const auto empty = registry.spawnEntity("");
-            expect(!registry.hasComponents<ECS::Name>(unnamed));
-            expect(!registry.hasComponents<ECS::Name>(empty));
+            const auto entity = registry.spawnEntity();
+            expect(registry.isAlive(entity));
+            expect(!registry.hasComponents<Position>(entity));
+            expect(!registry.hasComponents<Velocity>(entity));
         };
     }
 
     void test_spawn_entity_reuse_resets_state() {
-        "recycled entities do not inherit components or names"_test = [] {
+        "recycled entities do not inherit components"_test = [] {
             ECS::Registry registry;
-            const auto first = registry.spawnEntity("Old");
+            const auto first = registry.spawnEntity();
             registry.emplaceComponent<Position>(first, 1, 2);
             registry.killEntity(first);
             const auto second = registry.spawnEntity();
 
             expect(!registry.hasComponents<Position>(second));
-            expect(!registry.hasComponents<ECS::Name>(second));
             expect(second.generation() != first.generation());
         };
     }
@@ -116,8 +107,8 @@ namespace {
         "a registry rejects a handle issued by another registry"_test = [] {
             ECS::Registry worldA;
             ECS::Registry worldB;
-            const auto a = worldA.spawnEntity("A");
-            const auto b = worldB.spawnEntity("B");
+            const auto a = worldA.spawnEntity();
+            const auto b = worldB.spawnEntity();
             worldA.emplaceComponent<Position>(a, 10, 20);
             worldB.emplaceComponent<Position>(b, 999, 999);
 
@@ -135,8 +126,6 @@ namespace {
                 worldB.killEntity(a);
             }));
             expect(!worldB.hasComponents<Position>(a));
-            expect(!worldB.hasComponents<ECS::Name>(a));
-            expect(worldB.getComponent<ECS::Name>(b).value == "B");
 
             expect(worldB.getComponent<Position>(b).x == 999);
             expect(worldA.getComponent<Position>(a).x == 10);
@@ -638,62 +627,6 @@ namespace {
 
             expect(countDuring == std::size_t{1});
             expect(registry.entityCount() == std::size_t{2});
-        };
-    }
-
-    void test_name_is_a_regular_component() {
-        "a Name can be added, replaced and removed like any component"_test = [] {
-            ECS::Registry registry;
-            const auto entity = registry.spawnEntity();
-            registry.addComponent(entity, ECS::Name{"First"});
-            registry.addComponent(entity, ECS::Name{"Second"});
-            expect(registry.getComponent<ECS::Name>(entity).value == "Second");
-
-            registry.removeComponent<ECS::Name>(entity);
-            expect(!registry.hasComponents<ECS::Name>(entity));
-        };
-    }
-
-    void test_name_on_dead_entity_throws() {
-        "naming a dead entity throws"_test = [] {
-            ECS::Registry registry;
-            const auto entity = registry.spawnEntity();
-            registry.killEntity(entity);
-
-            expect(throws<std::invalid_argument>([&] {
-                registry.addComponent(entity, ECS::Name{"Dead"});
-            }));
-        };
-    }
-
-    void test_kill_removes_the_name() {
-        "killing a named entity removes its Name"_test = [] {
-            ECS::Registry registry;
-            const auto entity = registry.spawnEntity("Player");
-            registry.killEntity(entity);
-
-            expect(registry.getComponents<ECS::Name>().size() == std::size_t{0});
-        };
-    }
-
-    void test_deferred_spawn_name_applies_at_flush() {
-        "a name given to a deferred spawn appears with the entity at flush"_test = [] {
-            ECS::Registry registry;
-            ECS::Entity spawned{};
-            ECS::Entity killedInBatch{};
-            bool namedDuring = true;
-
-            registry.runDeferred([&] {
-                spawned = registry.spawnEntity("Late");
-                killedInBatch = registry.spawnEntity("Gone");
-                registry.killEntity(killedInBatch);
-                namedDuring = registry.hasComponents<ECS::Name>(spawned);
-            });
-
-            expect(!namedDuring);
-            expect(registry.getComponent<ECS::Name>(spawned).value == "Late");
-            expect(!registry.isAlive(killedInBatch));
-            expect(registry.getComponents<ECS::Name>().size() == std::size_t{1});
         };
     }
 
@@ -1497,8 +1430,7 @@ void run_registry_tests() {
     test_registry_is_default_constructible();
     test_registry_is_not_copyable();
     test_spawn_entity_assigns_sequential_indexes();
-    test_spawn_entity_with_name_stores_name();
-    test_spawn_entity_without_name_has_empty_name();
+    test_spawn_entity_has_no_component();
     test_spawn_entity_reuse_resets_state();
     test_spawn_entity_stamps_registry_world();
     test_registries_have_distinct_world_ids();
@@ -1536,10 +1468,6 @@ void run_registry_tests() {
     test_view_registers_unregistered_component_and_returns_no_matches();
     test_const_view_is_empty_for_unregistered_component();
     test_const_view_returns_const_components();
-    test_name_is_a_regular_component();
-    test_name_on_dead_entity_throws();
-    test_kill_removes_the_name();
-    test_deferred_spawn_name_applies_at_flush();
     test_more_than_256_component_types_can_be_used();
     test_growing_signatures_keeps_existing_components();
     test_recycled_entity_owns_no_high_id_component();

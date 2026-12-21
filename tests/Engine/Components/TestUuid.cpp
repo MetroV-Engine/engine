@@ -9,6 +9,7 @@
 #include "ECS/Reflection/Reflection.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 void run_uuid_tests() {
     // ---- isNull
@@ -146,7 +147,7 @@ void run_uuid_tests() {
     };
 
     "a Uuid is reflected and listed among the component types"_test = [] {
-        const ECS::reflect::TypeInfo* type = ECS::reflect::RegistryInspector::findType("Uuid");
+        const ECS::reflect::TypeInfo* type = ECS::reflect::RegistryInspector::findType("metrov::Uuid");
         expect(type != nullptr);
         expect(type->findField("high") != nullptr);
         expect(type->findField("low") != nullptr);

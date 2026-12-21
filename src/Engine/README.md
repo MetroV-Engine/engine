@@ -1,128 +1,144 @@
 # Engine
 
-The runtime library of a game (`engine_core`): the main loop and the scenes.
-No editor, no ImGui. The editor (`engine_editor`) and the executables link it.
+The runtime library of a game (`engine_core`): the main loop, the scene
+stack, the events, the input and the drawing of the scenes. It contains no
+editor, no ImGui, no SDL3 and no bgfx: it only talks to interfaces
+(`gfx::IRenderer`, `IPlatform`, services) that its host implements. The hosts
+are the runtime (`apps/runtime`, with the SDL3 layer `src/Platform/Sdl`), the
+editor and the tests.
 
-| File | Content |
+Everything is in the namespace `metrov` (serialization: `metrov::serial`).
+Includes are written from `src/`: `#include "Engine/Engine.hpp"`. New `.cpp`
+files are picked up by CMake.
+
+## Pages
+
+| Page | Read it for |
 | --- | --- |
-| `Engine.hpp/.cpp` | `Engine`: `init()`, `step(dt)` (one frame, for a host with its own loop such as the editor), `run()` (calls `step` until `stop()` or no scene is left), `shutdown()`, `scenes()`, `services()` / `addService<T>()` |
-| `Scenes/Scene.hpp` | `Scene`: a world (its own `ECS::Registry` and `SystemManager`) with `onEnter` / `onExit` / `onPause` / `onResume` hooks |
-| `Scenes/DataScene.hpp/.cpp` | `DataScene`: a scene built from a scene file (see below). `addDataScene(registry, id, file, setup)` registers one under an identifier |
-| `Scenes/SceneManager.hpp/.cpp` | `SceneManager`: a stack of scenes, the top one is active. `push(id)` builds a scene from its identifier |
-| `Scenes/SceneRegistry.hpp/.cpp` | `SceneRegistry`: identifier -> scene factory (`add`, `remove`, `has`, `create`) |
-| `Services/Services.hpp` | `Services`: objects owned by the Engine (asset cache, audio...), injected into every scene as `ServiceRef<T>`; read with `getService<T>(registry)` |
-| `Components/Uuid.hpp` | `Uuid`: persistent identity of an entity, and its reflection (in the header, so that including it registers the type) |
-| `Serialization/` | Saves and loads a world or a reflected value as text: see [Serialization/README.md](Serialization/README.md) |
+| [Scenes/](Scenes/README.md) | The scene stack, overlays, changing scene from a system (`SceneRequests`), scenes made of data (`DataScene`) |
+| [Events/](Events/README.md) | `Events<T>` / `EventReader<T>`, the engine's events (`AppExit`, window close, resize), the window (`IPlatform`) |
+| [Input/](Input/README.md) | `Input`: keys and mouse of the frame, `Key`, `consume` |
+| [Rendering/](Rendering/README.md) | `RenderService`, draw systems (`IDrawSystem`, `E_DRAW_SYSTEM`), `DrawPass`, the camera |
+| [Components/](Components/README.md) | The built-in components: `Transform`, `Sprite`, `Camera`, shapes, `Text`, `Name`, `Uuid` |
+| [Game/](Game/README.md) | `E_GAME`, the `GameCatalog`, the project file `project.json` |
+| [Serialization/](Serialization/README.md) | The scene file format, saving and loading a world |
 
-New `.cpp` files are picked up by CMake automatically. Includes are written
-from `src/`: `#include "Engine/Engine.hpp"`.
+The ECS itself (components, systems, `E_SYSTEM`) is in
+[src/ECS](../ECS/README.md), reflection (`E_REFLECT`) in
+[src/ECS/Reflection](../ECS/Reflection/README.md).
+
+## The `Engine` and its frame
+
+`Engine` (`Engine.hpp`) owns the services and the scene stack.
+
+| Call | Does |
+| --- | --- |
+| `init()` | Adds the engine's event queues and the `Input` and `SceneRequests` services. Needed before `step()` / `run()` |
+| `run()` | The main loop, until `stop()`, an `AppExit`, a window close or an empty stack; then exits the scenes |
+| `step(dt)` / `render()` | One frame, for a host with its own loop (the editor) |
+| `addService<T>(args...)` / `services()` | Services: objects owned by the engine, shared by every scene |
+| `addEvents<T>()` / `events<T>()` | An event queue (a service, aged every frame) |
+| `scenes()` | The `SceneManager` |
+| `setPlatform(&platform)` | The host's window (borrowed): polled by `run()` |
+| `setTargetFrameRate(fps)` / `setMaxFrameTime(s)` | Pace of `run()`: 60 fps and 0.25 s by default; 0 means no limit / no cap |
+| `setQuitOnWindowClose(bool)` | Whether a window close ends `run()` (true by default) |
+| `shutdown()` | Destroys the scenes, then the services |
+
+```
+run(), each frame
+ ├─ platform.pollEvents()        window, keyboard, mouse -> event queues
+ │    WindowCloseRequested: stop before this frame;  WindowResized: RenderService::resize()
+ ├─ step(dt)
+ │    1. Input      fold the new KeyInput / MouseButtonInput / MouseMoved
+ │    2. update     scenes from the top down (through letsUpdateThrough)
+ │    3. requests   apply the SceneRequests, in order
+ │    4. events     age every queue (an event lives 2 frames)
+ ├─ render()        beginFrame, scenes drawn from the bottom up (through letsDrawThrough), endFrame
+ ├─ AppExit sent?   stop after this frame
+ └─ sleep until the next frame (target frame rate); dt = real time, capped by maxFrameTime
+```
+
+- `step()` never polls, sleeps nor draws; `render()` never updates. A host
+  with its own loop calls `step(dt)` then `render()` and reads the queues
+  itself.
+- **Pace.** With a target of 0, `run()` runs as fast as it can (a core stays
+  busy). A late frame is not caught up. One rate for everything for now; a
+  fixed simulation step may come later beside it.
+- A service reaches a system through its registry:
+  `getService<T>(registry)`, `hasService<T>(registry)`. Services are
+  injected into every scene, including scenes pushed later.
+- Without a `RenderService` (or without a scene), `render()` draws nothing:
+  the game runs headless (the Sokoban, in a terminal).
+
+## Write a game in 5 steps
+
+The [playground](../../apps/playground) is the living example: a level and a
+pause overlay (`scenes/`), components, systems, an event (`Events/Jumped.hpp`)
+and `E_GAME` (`Playground.hpp`). The [Sokoban](../../apps/sokoban/README.md)
+is the same without a window.
+
+1. **A component**: plain data, reflected so scene files can name it.
+
+   ```cpp
+   namespace mygame { struct Health { int current = 100; int max = 100; }; }
+   E_REFLECT(mygame::Health)
+       E_FIELD(current, int)
+       E_FIELD(max, int)
+   E_END
+   ```
+
+2. **A system**: the logic, registered by name (`name()` must equal the name
+   given to `E_SYSTEM`).
+
+   ```cpp
+   namespace mygame {
+       class RegenSystem : public ECS::ISystem {
+           public:
+               void update(ECS::Registry& world, double dt) override {
+                   for (auto [entity, health] : world.view<Health>()) { /* ... */ }
+               }
+               const std::string name() const override { return "mygame::RegenSystem"; }
+       };
+   }
+   E_SYSTEM(mygame::RegenSystem)
+   ```
+
+3. **A scene file** (`scenes/level.json`): entities, systems and draw
+   systems, usually made in the editor. Format:
+   [Serialization](Serialization/README.md).
+
+   ```json
+   { "format": "metrov.world", "version": 1,
+     "systems": ["mygame::RegenSystem"],
+     "drawSystems": ["metrov::CameraDraw", "metrov::WorldDraw"],
+     "entities": [] }
+   ```
+
+4. **A project file** (`project.json`): the game's name, its code, its
+   scenes. Format: [Game](Game/README.md#project-file-projectjson).
+
+   ```json
+   { "format": "metrov.project", "version": 1, "name": "My game",
+     "game": "mygame", "startScene": "level",
+     "scenes": { "level": "scenes/level.json" } }
+   ```
+
+5. **Register the game and run it.** One header includes the components and
+   systems and registers an install function; compile it in an `OBJECT`
+   library and add that target to the list in `apps/runtime/CMakeLists.txt`.
+
+   ```cpp
+   namespace mygame { inline void install(metrov::Engine& engine) { /* services, addEvents<T>() */ } }
+   E_GAME(mygame, mygame::install)
+   ```
+
+   ```sh
+   ./build/all/runtime path/to/mygame      # see apps/runtime/README.md
+   ```
+
+## Build
 
 ```sh
 cmake --preset all
 cmake --build --preset all --target engine_core
 ```
-
-```cpp
-Engine engine;
-engine.init();
-engine.addService<AssetCache>();                       // outlives the scenes
-engine.scenes().registry().add("menu", [] { return std::make_unique<MenuScene>(); });
-engine.scenes().push("menu");
-engine.run();                                          // or engine.step(dt) from your own loop
-// in a system: auto& cache = getService<AssetCache>(registry);
-```
-
-## Scenes made of data: `DataScene`
-
-A `DataScene` is a scene built from a scene file (the format of
-[Serialization/README.md](Serialization/README.md)): its entities **and** its
-systems are data, made in the editor. The code only defines which systems
-exist (`E_SYSTEM`, see the ECS README).
-
-```json
-{ "format": "metrov.world", "version": 1,
-  "systems": ["InputSystem", "MovementSystem"],
-  "entities": [ ... ] }
-```
-
-```cpp
-addDataScene(engine.scenes().registry(), "level1", "levels/level1.json");
-engine.scenes().push("level1");   // false, nothing pushed, if the file cannot be loaded
-
-// with systems of the code, added after the file's ones:
-addDataScene(engine.scenes().registry(), "level2", "levels/level2.json", [](DataScene& scene) {
-    scene.systems().addSystem<DebugOverlaySystem>(scene.registry());
-});
-```
-
-It is built in two steps:
-
-1. **Creation** (`DataScene::fromFile` / `fromText`, called by the factory on
-   every `push(id)`): the entities are loaded. A file that cannot be loaded
-   gives no scene, so `push(id)` returns `false`.
-2. **`onEnter()`**: the file's systems are created in order, then the
-   optional setup runs. The SceneManager calls it after the Engine injected
-   its services, so a system's `init()` sees both the entities and the
-   services.
-
-- Reading is tolerant: an unknown system, or one the catalog refuses, is a
-  warning and the scene goes on without it; a system whose constructor or
-  `init()` throws, or a setup that throws, is an error, and the other
-  systems are still created. No exception leaves `onEnter()`, so `push(id)`
-  does not throw for them.
-- Every error and warning is printed on `std::cerr` as
-  `[scene <name>] error|warning: ...` (until the engine has its logger) and
-  kept in `scene.loadReport()`.
-- Logs are for a human. For the **code** that must act on the result (mark a
-  scene as broken in the editor, fail a test, go back to a menu), pass an
-  `onReport` handler: it is called once per `push(id)`, with the id and the
-  report, at the end of `onEnter()` (load, systems and setup together), or
-  right away with the load's errors when `push(id)` fails. It is called even
-  when everything went well; an exception it throws is caught.
-
-```cpp
-addDataScene(registry, "level1", "levels/level1.json", {}, [](const std::string& id, const serial::Report& report) {
-    if (!report.ok()) markBroken(id);
-});
-```
-
-- `scene.setSystems(list)` replaces the systems of the data: what `save()`
-  writes and the next load creates. The editor adds, removes and reorders a
-  scene's systems with it. Called before `onEnter()`, it changes which
-  systems `onEnter()` creates; after, it does not touch the systems already running;
-  empty names are skipped with a warning (in the `Report*` it is given, like
-  `save()`, not in `loadReport()`), unknown names are kept.
-- Popping then pushing the scene again reads the file again.
-- `fromText` builds a scene from text in memory: the editor's Play uses it on
-  the text of an open scene (`serial::serialize`), so no file is written.
-- `scene.save(file)` writes the scene back: its entities (entities without a
-  `Uuid` get one, so saving twice writes the same file) and the systems of
-  `scene.info()`, the ones that came from the data. Systems added by the code
-  (setup) are not written: the code adds them again on every load, so writing
-  them would create them twice.
-
-### Which kind of scene to write
-
-**By default, a scene is a `DataScene` plus systems.** The logic of the game
-lives in systems (registered with `E_SYSTEM`), the content in the scene file,
-made in the editor. Even generated content fits: a generator system creates
-the entities in its `init()`, and keeps its state (seed...) in a component,
-so the scene saves and reloads like any other.
-
-Write a `Scene` subclass in C++ only when a system cannot do the job:
-
-- reacting to the scene's own hooks (`onPause`, `onResume`, `onExit`): a
-  system is not told about them yet;
-- changing how the scene runs (`update()`: fixed time step, slow motion...);
-- scenes that are not game content: loading screen, debug tools, test
-  scenes. They are registered and pushed like any other scene:
-
-```cpp
-engine.scenes().registry().add("physics-test", [] { return std::make_unique<PhysicsTestScene>(); });
-engine.scenes().push("physics-test");
-```
-
-A C++ scene has no file: the editor can run it (Play goes through the same
-`SceneRegistry`) but not edit its content. To turn one into data, run it once
-and save its world with `serial::saveFile`, passing
-`serial::SceneInfo{scene.systems().names()}` for its systems.

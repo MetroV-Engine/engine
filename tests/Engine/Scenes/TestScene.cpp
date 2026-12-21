@@ -2,11 +2,16 @@
 
 #include <string>
 #include <type_traits>
+#include <vector>
 
+#include "Engine/Rendering/RenderService.hpp"
 #include "Engine/Scenes/Scene.hpp"
+#include "Renderer/NullRenderer/NullRenderer.hpp"
 #include "Support/RecordingScene.hpp"
+#include "Support/TestDrawSystems.hpp"
 
 using namespace boost::ut;
+using namespace metrov;
 
 namespace {
     static_assert(!std::is_copy_constructible_v<Scene>, "a scene owns a world: not copyable");
@@ -144,15 +149,21 @@ void run_scene_tests() {
         expect(scene.lastDt == 0.5);
     };
 
-    "updatesWhenCovered is false by default"_test = [] {
+    "a scene lets nothing through by default"_test = [] {
         Scene scene;
-        expect(!scene.updatesWhenCovered);
+        expect(!scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
     };
 
-    "updatesWhenCovered can be enabled"_test = [] {
+    "letsUpdateThrough and letsDrawThrough are set independently"_test = [] {
         Scene scene;
-        scene.updatesWhenCovered = true;
-        expect(scene.updatesWhenCovered);
+        scene.letsDrawThrough = true;
+        expect(scene.letsDrawThrough);
+        expect(!scene.letsUpdateThrough);
+        scene.letsUpdateThrough = true;
+        scene.letsDrawThrough = false;
+        expect(scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
     };
 
     "destroying through a base pointer runs the derived destructor"_test = [] {
@@ -160,5 +171,44 @@ void run_scene_tests() {
         Scene* scene = new DestructionFlag(destroyed);
         delete scene;
         expect(destroyed);
+    };
+
+    // ---- drawPass, draw
+
+    "a scene starts with an empty draw pass"_test = [] {
+        Scene scene;
+        expect(scene.drawPass().empty());
+    };
+
+    "drawPass is the scene's own pass, kept between calls"_test = [] {
+        Scene scene;
+        expect(scene.drawPass().add("drawtest::First"));
+        expect(scene.drawPass().names() == std::vector<std::string>{"drawtest::First"});
+    };
+
+    "draw runs the draw pass on the scene's registry, with the service given"_test = [] {
+        drawtest::DrawLog::clear();
+        gfx::NullRenderer renderer(64, 64);
+        RenderService render(renderer, "");
+        Scene scene;
+        scene.drawPass().add("drawtest::First");
+        scene.drawPass().add("drawtest::Second");
+
+        scene.draw(render);
+
+        expect(drawtest::DrawLog::calls == std::vector<std::string>{"drawtest::First", "drawtest::Second"});
+        expect(drawtest::DrawLog::worlds == std::vector<ECS::Registry*>{&scene.registry(), &scene.registry()});
+        expect(drawtest::DrawLog::services == std::vector<RenderService*>{&render, &render});
+    };
+
+    "draw of a scene without draw systems draws nothing and updates nothing"_test = [] {
+        gfx::NullRenderer renderer(64, 64);
+        RenderService render(renderer, "");
+        Log log;
+        RecordingScene scene("S", log);
+        Scene& base = scene;
+        base.draw(render);
+        expect(renderer.recorded().empty());
+        expect(scene.updates == 0);
     };
 }

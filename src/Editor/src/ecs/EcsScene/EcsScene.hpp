@@ -18,6 +18,7 @@
 
 #include "ECS/ECS.hpp"
 #include "ECS/Reflection/Reflection.hpp"
+#include "Engine/Components/Name.hpp"
 
 #include <optional>
 #include <string>
@@ -29,7 +30,7 @@
 // component header.
 //
 // Hierarchy: every live entity is a root object (the ECS has no parent
-// component yet, so the tree is flat), labelled by its ECS::Name or
+// component yet, so the tree is flat), labelled by its metrov::Name or
 // "Entity <index>". Creating an object spawns a named entity; deleting it
 // kills the entity.
 //
@@ -44,7 +45,7 @@
 //   struct { float r, g, b, a; }  -> Color
 //   any other reflected struct    -> Group of its fields
 //   vector, map, optional, other  -> read-only summary text
-// Const members are read-only. ECS::Name is not listed as a component: it is
+// Const members are read-only. metrov::Name is not listed as a component: it is
 // the object's name, edited above the components.
 //
 // An ObjectId packs the entity's index and generation, so the id of a killed
@@ -74,7 +75,7 @@ public:
     // Spawns an entity named name. Refused under a parent: the tree is flat.
     ObjectId create(ObjectId parent, const std::string &name) override;
     bool destroy(ObjectId id) override;
-    // Sets the entity's ECS::Name, adding it if missing.
+    // Sets the entity's metrov::Name, adding it if missing.
     bool rename(ObjectId id, const std::string &name) override;
     // Only "move to the root" is accepted, where every entity already is.
     bool setParent(ObjectId id, ObjectId newParent) override;

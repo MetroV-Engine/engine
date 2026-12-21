@@ -15,7 +15,7 @@
 #include "ECS/Reflection/Ref.hpp"
 #include "Engine/Serialization/Serialization.hpp"
 
-namespace serial::detail {
+namespace metrov::serial::detail {
     // Keeps the declaration order of the fields in the output.
     using Json = nlohmann::ordered_json;
 
