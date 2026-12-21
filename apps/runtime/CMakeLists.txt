@@ -1,5 +1,5 @@
 # runtime: runs a scene file with the engine, without the editor.
-#   ./build/<preset>/runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
+#   ./build/<preset>/runtime <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
 # Its main names no game: it installs every game of the GameCatalog.
 
 # What the runtime is made of, apart from main (tested in tests/Runtime): its

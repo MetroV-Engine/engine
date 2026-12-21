@@ -17,7 +17,7 @@ namespace runtime {
     struct Options {
         std::string scene;                                ///< the scene file to run
         double fps = 60.0;                                ///< --fps: frames per second, 0: as fast as possible
-        gfx::Backend backend = gfx::Backend::Sdl3Cpu;     ///< --backend=sdl|bgfx: what draws in the window
+        gfx::Backend backend = gfx::Backend::Bgfx;        ///< --backend=bgfx|sdl: what draws in the window
         uint32_t width = 1280;                            ///< --size WxH: the window's size
         uint32_t height = 720;
         bool help = false;                                ///< --help / -h

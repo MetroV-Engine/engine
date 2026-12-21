@@ -10,6 +10,14 @@ jobs:
   test-coverage:
     name: Run tests and check coverage
     runs-on: ubuntu-latest
+    # bgfx (always built) and its shader compiler take long on a cold cache.
+    timeout-minutes: 120
+    env:
+      # sccache keeps compiled objects in the GitHub Actions cache, so bgfx is
+      # compiled once and then reused. CMake reads the launchers from the env.
+      SCCACHE_GHA_ENABLED: "true"
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
 
     steps:
       - name: Checkout repository
@@ -43,8 +51,15 @@ jobs:
       - name: Install gcovr
         run: python -m pip install gcovr
 
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
       - name: Run tests and check coverage
         run: python project_scripts/test_coverage.py --minimum 90
+
+      - name: Show sccache hits
+        if: always()
+        run: sccache --show-stats
 
       - name: Upload coverage report
         if: always()

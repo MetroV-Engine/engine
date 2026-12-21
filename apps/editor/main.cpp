@@ -26,7 +26,7 @@ namespace {
 
 void printUsage(const char *program)
 {
-    std::printf("Usage: %s [--demo] [--backend=sdl|bgfx]\n\n"
+    std::printf("Usage: %s [--demo] [--backend=bgfx|sdl]\n\n"
                 "Without option, edits an empty ECS world.\n\n"
                 "  --demo, -d       Edit the built-in demo level instead, with the widget demo panels\n"
                 "%s"
@@ -39,7 +39,7 @@ void printUsage(const char *program)
 int main(int argc, char **argv)
 {
     Editor::Options options;
-    UiBackend backend = UiBackend::Sdl;
+    UiBackend backend = UiBackend::Bgfx;
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         if (arg == "--demo" || arg == "-d") {

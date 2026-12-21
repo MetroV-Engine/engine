@@ -267,7 +267,7 @@ namespace {
 
 void printUsage(const char *program)
 {
-    std::printf("Usage: %s [--backend=sdl|bgfx]\n\n"
+    std::printf("Usage: %s [--backend=bgfx|sdl]\n\n"
                 "Opens the editor on a small ECS world (moving and pulsing shapes).\n\n"
                 "%s"
                 "  --help, -h       Show this help\n",
@@ -278,7 +278,7 @@ void printUsage(const char *program)
 
 int main(int argc, char **argv)
 {
-    UiBackend backend = UiBackend::Sdl;
+    UiBackend backend = UiBackend::Bgfx;
     for (int i = 1; i < argc; i++) {
         const std::string arg = argv[i];
         if (const auto chosen = parseUiBackendOption(arg)) {

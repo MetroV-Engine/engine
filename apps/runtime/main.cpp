@@ -1,6 +1,6 @@
 // The runtime: runs a scene file with the engine, without the editor.
 //
-//   runtime <scene file> [--fps N] [--backend=sdl|bgfx] [--size WxH]
+//   runtime <scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
 //
 // It installs every game linked into the program (GameCatalog: their
 // services), builds a DataScene from the file (entities + the systems it
@@ -53,7 +53,7 @@ int main(int argc, char** argv)
     std::unique_ptr<gfx::IRenderer> renderer;
     if (!scene->info().drawSystems.empty()) {
         if (!gfx::isBackendBuilt(options.backend)) {
-            std::fprintf(stderr, "This build has no bgfx backend (configure with the bgfx preset), use --backend=sdl.\n");
+            std::fprintf(stderr, "This build has no bgfx backend (ENGINE_RENDERER_BGFX=OFF), use --backend=sdl.\n");
             return 1;
         }
         std::string error;
@@ -65,7 +65,8 @@ int main(int argc, char** argv)
         const metrov::PixelSize size = platform->pixelSize();
         renderer = gfx::makeRenderer(options.backend, platform->window(), size.width, size.height);
         if (!renderer) {
-            std::fprintf(stderr, "Cannot create the renderer (see the errors above).\n");
+            std::fprintf(stderr, "Cannot create the renderer (see the errors above)%s.\n",
+                         options.backend == gfx::Backend::Bgfx ? "; --backend=sdl draws without bgfx" : "");
             return 1;
         }
     }
