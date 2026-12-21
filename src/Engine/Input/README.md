@@ -17,14 +17,16 @@ input.consume(Key::Escape);                                 // hidden from every
 ## Where it comes from
 
 ```
-platform / editor Viewport / terminal ──► Events<KeyInput>, Events<MouseButtonInput>, Events<MouseMoved>
-                                                │  start of step(): beginFrame(), then apply() each new event
-                                                ▼
-                                              Input ──► systems: getService<Input>(registry)
+platform / terminal ──► Events<KeyInput>, Events<MouseButtonInput>, Events<MouseMoved>
+                              │  start of step(): beginFrame(), then apply() each new event
+                              ▼
+editor Viewport ──────────► Input ──► systems: getService<Input>(registry)
+                  (no Engine: beginFrame() and apply() called directly)
 ```
 
-A source sends the raw events in the order they happen: the runtime's
-window (`SdlPlatform`), the editor's Viewport, a terminal (the Sokoban).
+With an Engine, a source sends the raw events in the order they happen: the
+runtime's window (`SdlPlatform`), a terminal (the Sokoban). The editor's
+Viewport runs no Engine yet: it feeds `Input` itself (see Rules).
 `init()` adds the three queues and `Input` (an `Input` added before is kept).
 
 ## Rules

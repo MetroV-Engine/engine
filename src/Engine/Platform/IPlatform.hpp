@@ -32,8 +32,10 @@ namespace metrov {
              *
              * The window's events go to Events<WindowCloseRequested> and
              * Events<WindowResized> (Engine/Events/EngineEvents.hpp), which
-             * Engine::init() adds; a queue that is missing is skipped. The
-             * keyboard and the mouse join them with the engine's input (#124).
+             * Engine::init() adds; the keyboard and the mouse go to
+             * Events<KeyInput>, Events<MouseButtonInput> and Events<MouseMoved>
+             * (Engine/Input), folded into Input by the next step(). A queue
+             * that is missing is skipped.
              */
             virtual void pollEvents(Services& services) = 0;
     };
