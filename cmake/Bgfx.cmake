@@ -18,7 +18,16 @@ FetchContent_Declare(
   GIT_TAG        v1.161.9495-578  # pinned: newer releases changed the init API
   GIT_SUBMODULES_RECURSE TRUE
 )
+# The coverage build adds --coverage to every target (cmake/Coverage.cmake):
+# bgfx is not measured, so build it without, as a plain Debug build. Its
+# targets take the directory's options when they are created, here.
+get_directory_property(ENGINE_SAVED_COMPILE_OPTIONS COMPILE_OPTIONS)
+get_directory_property(ENGINE_SAVED_LINK_OPTIONS LINK_OPTIONS)
+set_directory_properties(PROPERTIES COMPILE_OPTIONS "" LINK_OPTIONS "")
 FetchContent_MakeAvailable(bgfx)
+set_directory_properties(PROPERTIES
+  COMPILE_OPTIONS "${ENGINE_SAVED_COMPILE_OPTIONS}"
+  LINK_OPTIONS "${ENGINE_SAVED_LINK_OPTIONS}")
 
 # macOS: bgfx compiles its Metal/Cocoa sources (renderer_vk.cpp,
 # renderer_webgpu.cpp, video_mtl.cpp) as Objective-C++ through a global
