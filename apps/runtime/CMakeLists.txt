@@ -1,6 +1,7 @@
-# runtime: runs a scene file with the engine, without the editor.
+# runtime: runs a game (folder or project.json) or a scene file with the engine, without the editor.
 #   ./build/<preset>/runtime <game folder | project.json | scene file> [--fps N] [--backend=bgfx|sdl] [--size WxH]
-# Its main names no game: it installs every game of the GameCatalog.
+# Its main names no game: it installs the game the project names, found in the
+# GameCatalog (the games linked below); a scene file alone installs none.
 
 # What the runtime is made of, apart from main (tested in tests/Runtime): its
 # command line. Its window comes from the SDL3 platform layer (engine_platform_sdl).
