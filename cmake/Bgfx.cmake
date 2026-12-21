@@ -20,6 +20,15 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(bgfx)
 
+# macOS: bgfx compiles its Metal/Cocoa sources (renderer_vk.cpp,
+# renderer_webgpu.cpp, video_mtl.cpp) as Objective-C++ through a global
+# -ObjC++. A compile cache (sccache, in CI) does not know that flag: it picks
+# the language from the .cpp extension and passes -x c++, which overrides it.
+# The -x form is one it reads and keeps. All of bgfx's sources are C++.
+if(APPLE AND NOT XCODE)
+  target_compile_options(bgfx PRIVATE -xobjective-c++)
+endif()
+
 # bgfx.cmake force-enables example-common along with its tools; nothing links it.
 if(TARGET example-common)
   set_target_properties(example-common PROPERTIES EXCLUDE_FROM_ALL TRUE)

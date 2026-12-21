@@ -11,8 +11,14 @@ option(ENGINE_BUILD_BENCHMARKS "Build benchmarks (use a Release build)"         
 option(ENGINE_ENABLE_COVERAGE  "Enable code coverage"                             OFF)
 
 # MSVC: debug info inside each object (/Z7) rather than one shared .pdb (/Zi),
-# which a compile cache (sccache, in CI) cannot store. The policy default also
-# reaches fetched projects (bgfx). Other compilers ignore both.
+# which a compile cache (sccache, in CI) cannot store. Set here, before
+# project(), so the cached CMAKE_<LANG>_FLAGS_DEBUG carry no /Zi: fetched
+# projects (bgfx) reuse them. The default only applies to a later
+# cmake_minimum_required (bgfx's), not to the one above. Other compilers
+# ignore all of this.
+if(POLICY CMP0141) # CMake 3.25+
+  cmake_policy(SET CMP0141 NEW)
+endif()
 set(CMAKE_POLICY_DEFAULT_CMP0141 NEW)
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
