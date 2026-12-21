@@ -14,6 +14,8 @@
 #include "PlayerSystem.hpp"
 
 #include "Components/PlayerController.hpp"
+#include "Engine/Events/Events.hpp"
+#include "Events/Jumped.hpp"
 
 #include "Engine/Components/Transform.hpp"
 #include "Engine/Input/Input.hpp"
@@ -42,6 +44,8 @@ void PlayerSystem::update(ECS::Registry &world, const double dt)
             controller.airborne = true;
             controller.velocityY = -controller.jumpSpeed;
             controller.landingLeft = 0.0f;
+            if (metrov::hasService<metrov::Events<Jumped>>(world))
+                metrov::getService<metrov::Events<Jumped>>(world).send({});
         }
 
         if (direction != 0) {

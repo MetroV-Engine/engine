@@ -4,7 +4,9 @@
   "systems": [
     "playground::PlayerSystem",
     "playground::AnimationSystem",
-    "playground::CameraFollowSystem"
+    "playground::CameraFollowSystem",
+    "playground::JumpCounterSystem",
+    "playground::OpenPauseSystem"
   ],
   "drawSystems": [
     "playground::SkyDraw",
@@ -1622,6 +1624,69 @@
           "position": {
             "x": 40.0,
             "y": 4.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "e34fdb35-6e3d-4b5a-a9d8-87a00d952342",
+      "components": {
+        "metrov::Name": {
+          "value": "Jump counter"
+        },
+        "metrov::Text": {
+          "text": "Jumps: 0",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "layer": 2,
+          "screenSpace": true
+        },
+        "playground::JumpCounter": {
+          "jumps": 0
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 40.0,
+            "y": 34.0
+          },
+          "rotation": 0.0,
+          "scale": {
+            "x": 1.0,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "id": "a91a1b22-0c37-4f52-91d8-d88a9016550c",
+      "components": {
+        "metrov::Name": {
+          "value": "Controls"
+        },
+        "metrov::Text": {
+          "text": "A / D: walk   Space: jump   Esc: pause",
+          "color": {
+            "r": 200,
+            "g": 200,
+            "b": 210,
+            "a": 255
+          },
+          "layer": 2,
+          "screenSpace": true
+        },
+        "metrov::Transform": {
+          "position": {
+            "x": 40.0,
+            "y": 64.0
           },
           "rotation": 0.0,
           "scale": {

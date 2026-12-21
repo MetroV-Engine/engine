@@ -16,14 +16,18 @@
 
 #include "Components/Animator.hpp"
 #include "Components/CameraFollow.hpp"
+#include "Components/JumpCounter.hpp"
 #include "Components/PlayerController.hpp"
 #include "Components/Screen.hpp"
 #include "Rendering/DrawSystems/ScreenDraws.hpp"
 #include "Systems/AnimationSystem/AnimationSystem.hpp"
 #include "Systems/CameraFollowSystem/CameraFollowSystem.hpp"
+#include "Systems/JumpCounterSystem/JumpCounterSystem.hpp"
+#include "Systems/PauseSystems/PauseSystems.hpp"
 #include "Systems/PlayerSystem/PlayerSystem.hpp"
 
 #include "Engine/Engine.hpp"
+#include "Events/Jumped.hpp"
 #include "Engine/Game/GameCatalog.hpp"
 #include "Engine/Rendering/RenderService.hpp"
 
@@ -45,9 +49,11 @@ inline bool setUpRendering(metrov::RenderService &render)
     return render.loadFont("DejaVuSans.ttf", FontPixelHeight);
 }
 
-// No service of its own: PlayerSystem reads the engine's Input service. When the host draws, it sets up the host's RenderService; it never creates a renderer.
+// No service of its own: PlayerSystem reads the engine's Input service. It adds the Jumped queue (PlayerSystem sends,
+// JumpCounterSystem reads). When the host draws, it sets up the host's RenderService; it never creates a renderer.
 inline void install(metrov::Engine &engine)
 {
+    engine.addEvents<Jumped>();
     if (engine.services().has<metrov::RenderService>())
         setUpRendering(engine.services().get<metrov::RenderService>());
 }
