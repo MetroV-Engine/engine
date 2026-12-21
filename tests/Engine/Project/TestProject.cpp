@@ -163,6 +163,10 @@ void run_project_tests() {
         serial::Report array;
         expect(!parsed(folder, "[]", array).has_value());
         expect(has(array.errors, "not a 'metrov.project' file"));
+
+        serial::Report number;
+        expect(!parsed(folder, R"({"format":1,"version":1})", number).has_value());
+        expect(has(number.errors, "not a 'metrov.project' file"));
     };
 
     "a missing, wrong or newer version gives no project"_test = [] {

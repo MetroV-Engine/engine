@@ -131,7 +131,10 @@ namespace metrov {
         std::vector<std::string> repeated;
         if (!parse(text, doc, repeated, report))
             return std::nullopt;
-        if (!doc.is_object() || !doc.contains("format") || doc["format"] != ProjectFormatName) {
+        // Compared as a std::string: json != std::string_view is ambiguous for MSVC
+        // in C++20 (json converts to string_view, so the reversed == also matches).
+        if (!doc.is_object() || !doc.contains("format") || !doc["format"].is_string()
+            || doc["format"].get<std::string>() != ProjectFormatName) {
             report.errors.push_back("not a '" + std::string(ProjectFormatName) + "' file");
             return std::nullopt;
         }
