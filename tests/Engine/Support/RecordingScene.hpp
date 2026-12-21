@@ -31,6 +31,19 @@ class RecordingScene : public metrov::Scene {
                 onUpdate(dt);
         }
 
+        // Counted, not logged: the logs of the tests stay about the lifecycle
+        // and the updates. onDraw lets a test see the order of the draws.
+        int draws = 0;
+        std::function<void()> onDraw;
+
+        void draw(metrov::RenderService& render) override
+        {
+            ++draws;
+            if (onDraw)
+                onDraw();
+            metrov::Scene::draw(render);
+        }
+
         void onEnter() override { _log.push_back(_label + ":onEnter"); }
         void onExit() override { _log.push_back(_label + ":onExit"); }
         void onPause() override { _log.push_back(_label + ":onPause"); }

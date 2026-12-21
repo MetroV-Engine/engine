@@ -523,4 +523,42 @@ void run_load_world_tests() {
         expect(hasWarning(report, "drawSystems[1]: a draw system name must be a non-empty string"));
         expect(hasWarning(report, "drawSystems[2]"));
     };
+
+    // ---- SceneInfo: letsUpdateThrough, letsDrawThrough
+
+    "load gives both overlay flags false for a text without them"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.letsUpdateThrough = true;   // replaced, like the systems
+        scene.letsDrawThrough = true;
+        expect(load(world, worldText("[]"), nullptr, &scene));
+        expect(!scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
+    };
+
+    "load reads the overlay flags of the text"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        const std::string text =
+            R"({"format":"metrov.world","version":1,"letsUpdateThrough":true,"letsDrawThrough":false,"entities":[]})";
+        expect(load(world, text, &report, &scene));
+        expect(report.ok());
+        expect(scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
+    };
+
+    "an overlay flag that is not a boolean is a warning and stays false; the load goes on"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        Report report;
+        const std::string text = R"({"format":"metrov.world","version":1,"letsUpdateThrough":"yes",)"
+                                 R"("letsDrawThrough":1,"entities":[)" + entity(A) + "]}";
+        expect(load(world, text, &report, &scene));
+        expect(!scene.letsUpdateThrough);
+        expect(!scene.letsDrawThrough);
+        expect(report.errors.empty());
+        expect(report.warnings.size() == std::size_t{2});
+        expect(world.entityCount() == std::size_t{1});
+    };
 }

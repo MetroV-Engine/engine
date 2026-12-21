@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iostream>
 #include <thread>
 
 namespace metrov {
@@ -19,8 +20,11 @@ namespace metrov {
         addEvents<KeyInput>();
         addEvents<MouseButtonInput>();
         addEvents<MouseMoved>();
+        addEvents<SceneRequestFailed>();
         if (!_services.has<Input>())
             addService<Input>();
+        if (!_services.has<SceneRequests>())
+            addService<SceneRequests>();
         _initialized = true;
         return 0;
     }
@@ -31,6 +35,7 @@ namespace metrov {
             return 1;
         collectInput();
         _scenes.update(dt);
+        applySceneRequests();
         for (const auto& [type, age] : _ageEvents)
             age();
         return 0;
@@ -53,18 +58,45 @@ namespace metrov {
                 input.apply(event);
     }
 
+    void Engine::applySceneRequests()
+    {
+        if (!_services.has<SceneRequests>())
+            return;
+        for (SceneRequests::Request& request : _services.get<SceneRequests>().take()) {
+            bool done = true;
+            switch (request.kind) {
+                case SceneRequests::Kind::Push:
+                    done = _scenes.push(request.id);
+                    break;
+                case SceneRequests::Kind::Pop:
+                    _scenes.pop();
+                    break;
+                case SceneRequests::Kind::ReplaceWith:
+                    done = _scenes.replace(request.id);
+                    break;
+                case SceneRequests::Kind::PopAll:
+                    _scenes.clear();
+                    break;
+            }
+            if (done)
+                continue;
+            std::cerr << "[scenes] warning: cannot create the scene '" << request.id << "', request ignored\n";
+            if (_services.has<Events<SceneRequestFailed>>())
+                _services.get<Events<SceneRequestFailed>>().send(SceneRequestFailed{std::move(request)});
+        }
+    }
+
     int Engine::render()
     {
         if (!_initialized)
             return 1;
-        Scene* top = _scenes.top();
-        if (!top || !_services.has<RenderService>())
+        if (_scenes.empty() || !_services.has<RenderService>())
             return 0;
         RenderService& render = _services.get<RenderService>();
         gfx::IRenderer& renderer = render.renderer();
         renderer.beginFrame(render.clearColor());
         try {
-            top->draw(render);
+            _scenes.draw(render);
         } catch (...) {
             renderer.endFrame();   // the frame is closed before the exception goes on
             throw;

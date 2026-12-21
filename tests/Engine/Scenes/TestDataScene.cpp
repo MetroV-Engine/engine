@@ -904,4 +904,37 @@ void run_data_scene_tests() {
         const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         expect(text.find(R"("drawSystems": [])") != std::string::npos);
     };
+
+    // ---- overlay flags (letsUpdateThrough, letsDrawThrough)
+
+    "a scene file without overlay flags gives a scene that lets nothing through"_test = [] {
+        auto scene = DataScene::fromText(sceneText(""), "level");
+        expect(!scene->letsUpdateThrough);
+        expect(!scene->letsDrawThrough);
+    };
+
+    "the scene takes its overlay flags from its file"_test = [] {
+        const std::string text =
+            R"({"format":"metrov.world","version":1,"letsDrawThrough":true,"entities":[]})";
+        auto pause = DataScene::fromText(text, "pause");
+        expect(pause->letsDrawThrough);
+        expect(!pause->letsUpdateThrough);
+    };
+
+    "save writes the scene's own overlay flags, changed after the load"_test = [] {
+        TempDir dir;
+        auto scene = DataScene::fromText(sceneText(""), "hud");
+        scene->letsUpdateThrough = true;
+        scene->letsDrawThrough = true;
+        expect(scene->save(dir.path("hud.json")));
+        expect(scene->info().letsUpdateThrough);
+
+        auto reloaded = DataScene::fromFile(dir.path("hud.json"));
+        expect(reloaded->letsUpdateThrough);
+        expect(reloaded->letsDrawThrough);
+
+        reloaded->letsDrawThrough = false;
+        expect(reloaded->save(dir.path("hud.json")));
+        expect(!DataScene::fromFile(dir.path("hud.json"))->letsDrawThrough);
+    };
 }

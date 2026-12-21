@@ -433,4 +433,35 @@ void run_serialize_world_tests() {
         const Json json = parseJson(serialize(world, nullptr, {}, &scene));
         expect(json["drawSystems"] == Json::array({"Twin", "Twin"}));
     };
+
+    // ---- SceneInfo: letsUpdateThrough, letsDrawThrough
+
+    "serialize writes neither overlay flag when both are false"_test = [] {
+        ECS::Registry world;
+        const serial::SceneInfo scene;
+        const Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(!json.contains("letsUpdateThrough"));
+        expect(!json.contains("letsDrawThrough"));
+    };
+
+    "serialize writes each overlay flag that is true, and only that one"_test = [] {
+        ECS::Registry world;
+        serial::SceneInfo scene;
+        scene.letsDrawThrough = true;
+        Json json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json["letsDrawThrough"] == true);
+        expect(!json.contains("letsUpdateThrough"));
+
+        scene.letsUpdateThrough = true;
+        json = parseJson(serialize(world, nullptr, {}, &scene));
+        expect(json["letsUpdateThrough"] == true);
+        expect(json["letsDrawThrough"] == true);
+    };
+
+    "serialize writes no overlay flag without a SceneInfo"_test = [] {
+        ECS::Registry world;
+        const Json json = parseJson(serialize(world));
+        expect(!json.contains("letsUpdateThrough"));
+        expect(!json.contains("letsDrawThrough"));
+    };
 }

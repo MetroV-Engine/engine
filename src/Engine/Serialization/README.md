@@ -82,6 +82,11 @@ therefore identified in the text by an `Uuid`, a component of the entity
   call order (names of the `DrawSystemCatalog`, see `Engine/Rendering/`). It
   is read, checked and written exactly like `"systems"`, through
   `SceneInfo::drawSystems`; a `DataScene` builds its `DrawPass` from it.
+- `"letsUpdateThrough"` and `"letsDrawThrough"` (optional booleans, false
+  when absent) say what the scene lets through to the scenes below it on
+  the stack (`SceneInfo`, then `Scene`'s flags of the same name: see the
+  Engine README, "Scene stack"). Written only when true. A value that is
+  not a boolean is a warning and stays false.
 - Components are keyed by their reflected name; fields keep their declaration order.
 - Scalars are JSON values. Enums are their integer value. `std::vector` and
   `std::array` are arrays, `std::optional` is the value or `null`, maps are

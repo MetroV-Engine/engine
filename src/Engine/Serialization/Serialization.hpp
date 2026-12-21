@@ -72,6 +72,15 @@ namespace metrov::serial {
          *        the DrawSystemCatalog; this module only stores them.
          */
         std::vector<std::string> drawSystems;
+
+        /**
+         * @brief What the scene lets through to the scenes below it on the
+         *        stack (Scene::letsUpdateThrough, Scene::letsDrawThrough): the
+         *        optional "letsUpdateThrough" and "letsDrawThrough" booleans,
+         *        false when absent. Written only when true.
+         */
+        bool letsUpdateThrough = false;
+        bool letsDrawThrough = false;
     };
 
     // --- A whole world ------------------------------------------------------
