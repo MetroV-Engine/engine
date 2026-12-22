@@ -3,8 +3,10 @@ find_package(ut CONFIG REQUIRED)
 
 add_subdirectory(Engine/Logger) # engine_logger
 add_subdirectory(ECS)
-# add_subdirectory(Rendering) # with src/Rendering
-# add_subdirectory(Engine)    # with src/Engine
+if(ENGINE_BUILD_RENDERER)
+  add_subdirectory(Renderer)
+endif()
+add_subdirectory(Engine)
 if(ENGINE_BUILD_GUI)
   add_subdirectory(Editor)
 endif()
