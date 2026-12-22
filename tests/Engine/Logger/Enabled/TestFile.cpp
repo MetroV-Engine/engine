@@ -80,7 +80,8 @@ namespace {
     }
 
     void touch(const fs::path& path) {
-        std::ofstream(path) << "old\n";
+        // Binary, like the logger: in text mode Windows would write "\r\n".
+        std::ofstream(path, std::ios::binary) << "old\n";
     }
 }
 
