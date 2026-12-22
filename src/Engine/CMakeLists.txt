@@ -8,6 +8,9 @@
 # Every .cpp under this folder is picked up automatically; CONFIGURE_DEPENDS
 # re-runs the glob at build time so new files are detected without re-running cmake.
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+# Logger/ is its own target, engine_logger: it picks one of its two sources
+# depending on the build type, so they must not be compiled here as well.
+list(FILTER ENGINE_SOURCES EXCLUDE REGEX "/src/Engine/Logger/")
 
 add_library(engine_core STATIC ${ENGINE_SOURCES})
 
