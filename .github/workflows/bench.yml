@@ -42,8 +42,19 @@ jobs:
           cmakeVersion: 3.31.6
           ninjaVersion: 1.12.1
 
+      # engine_core is always configured and needs nlohmann_json.
+      - name: Install nlohmann_json
+        # Fail fast on a mirror/DNS outage instead of retrying for 20 minutes.
+        timeout-minutes: 8
+        env:
+          APT_OPTS: -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
+        run: |
+          sudo apt-get $APT_OPTS update
+          sudo apt-get $APT_OPTS install -y nlohmann-json3-dev
+
       # No vcpkg: the benchmarks only need engine_ecs, and cmake/Vcpkg.cmake
-      # skips vcpkg when its submodule is not checked out.
+      # skips vcpkg when its submodule is not checked out. The renderer is off
+      # because it needs SDL3 and stb.
       - name: Build benchmarks (Release)
         run: |
           cmake -S . -B build/bench -G Ninja \
@@ -51,7 +62,8 @@ jobs:
             -DENGINE_BUILD_BENCHMARKS=ON \
             -DENGINE_BUILD_TESTS=OFF \
             -DENGINE_BUILD_APP=OFF \
-            -DENGINE_BUILD_GUI=OFF
+            -DENGINE_BUILD_GUI=OFF \
+            -DENGINE_BUILD_RENDERER=OFF
           cmake --build build/bench
 
       - name: Run benchmarks

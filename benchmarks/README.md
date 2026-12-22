@@ -16,7 +16,8 @@ cmake -S . -B build/bench -G Ninja \
     -DENGINE_BUILD_BENCHMARKS=ON \
     -DENGINE_BUILD_TESTS=OFF \
     -DENGINE_BUILD_APP=OFF \
-    -DENGINE_BUILD_GUI=OFF
+    -DENGINE_BUILD_GUI=OFF \
+    -DENGINE_BUILD_RENDERER=OFF
 cmake --build build/bench --parallel
 ```
 
@@ -74,7 +75,7 @@ pull request to `dev`, every push to `dev`, and by hand (*Actions* tab, *Run
 workflow*). It:
 
 1. builds the benchmarks in Release (without vcpkg: they only need
-   `engine_ecs`);
+   `engine_ecs`; `nlohmann_json`, required by `engine_core`, comes from apt);
 2. runs every `bench_*` executable with 1000 repetitions and uploads the JSON
    results as the `bench-results` artifact (kept 90 days);
 3. compares them to the results of the **last successful push to `dev`**, the
@@ -182,8 +183,9 @@ Check what the CI job can build first. It configures with:
 
 | Setting | Value | Consequence |
 | --- | --- | --- |
-| vcpkg | not checked out | no vcpkg package is available (no SDL3, no ImGui, no Boost.UT) |
+| vcpkg | not checked out | no vcpkg package is available (no SDL3, no ImGui, no Boost.UT); `nlohmann_json` is installed with apt |
 | `ENGINE_BUILD_GUI` | `OFF` | `engine_editor` does not exist |
+| `ENGINE_BUILD_RENDERER` | `OFF` | `engine_render` does not exist |
 | `ENGINE_BUILD_APP` / `ENGINE_BUILD_TESTS` | `OFF` | `apps/` and `tests/` are not built |
 | Runner | `ubuntu-latest`, no display, no GPU | nothing can open a window or a GPU context |
 
