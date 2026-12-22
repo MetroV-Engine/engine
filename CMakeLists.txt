@@ -27,6 +27,7 @@ include(cmake/Coverage.cmake)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # Modules: one CMakeLists.txt, one target, only the dependencies it needs.
+add_subdirectory(src/Engine/Logger) # engine_logger: used by every module
 add_subdirectory(src/ECS)
 if(ENGINE_BUILD_RENDERER)
   add_subdirectory(src/Renderer)

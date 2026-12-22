@@ -6,7 +6,9 @@ endif()
 
 if(ENGINE_ENABLE_COVERAGE)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    add_compile_options(--coverage -O0 -g)
+    # Atomic counters: the tests run code on several threads, and racing
+    # updates corrupt the counts (gcovr then stops on a negative one).
+    add_compile_options(--coverage -O0 -g -fprofile-update=atomic)
     add_link_options(--coverage)
   else()
     message(FATAL_ERROR "Coverage requires GCC or Clang")

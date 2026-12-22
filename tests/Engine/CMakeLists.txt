@@ -1,6 +1,8 @@
 # Tests of engine_core. Every .cpp here is a test (or its support); main.cpp
 # calls the run_* functions. Headless: no window, no editor.
 file(GLOB_RECURSE ENGINE_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+# Logger/ builds its own executables, each with its own main().
+list(FILTER ENGINE_TEST_SOURCES EXCLUDE REGEX "/tests/Engine/Logger/")
 
 add_executable(tests_engine ${ENGINE_TEST_SOURCES})
 target_include_directories(tests_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

@@ -1,6 +1,7 @@
 # One folder per module, mirroring src/. One test executable per module.
 find_package(ut CONFIG REQUIRED)
 
+add_subdirectory(Engine/Logger) # engine_logger
 add_subdirectory(ECS)
 if(ENGINE_BUILD_RENDERER)
   add_subdirectory(Renderer)
